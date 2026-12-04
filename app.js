@@ -62,16 +62,21 @@ function render() {
     if (manyDays) parts.push(`${session.days.length} días`);
     parts.push(`${session.sessions.length} ${session.sessions.length === 1 ? 'sesión' : 'sesiones'}`);
     summary.append(title, element('p', multi || manyDays ? parts.join(' · ') : session.venueNames[0], 'venue-name'));
+    if (merged) {
+      const fmt = d => new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(`${d}T12:00:00Z`));
+      const ds = session.days.map(d => d.date);
+      summary.append(element('p', ds.slice(0,3).map(fmt).join(' · ') + (ds.length > 3 ? ` · +${ds.length-3} más` : ''), 'date-line'));
+    }
     const cycleLabel=session.cycles.join(' · ');if(cycleLabel) summary.append(element('p',cycleLabel,'cycle-name'));
     info.append(summary);
     const detail = element('div','','venue-list'); detail.hidden = !open;
     summary.setAttribute('aria-expanded', String(open));
     summary.onclick = () => { detail.hidden = !detail.hidden; summary.setAttribute('aria-expanded', String(!detail.hidden)); card.classList.toggle('open', !detail.hidden); };
     for(const day of session.days) {
-      if (manyDays) detail.append(element('p', new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(`${day.date}T12:00:00Z`)), 'day-label'));
+      if (manyDays || merged) detail.append(element('p', new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(`${day.date}T12:00:00Z`)), 'day-label'));
       for(const group of day.venues) {
         const row = element('div','','venue-row');
-        if(multi || manyDays) row.append(element('p',group.venue,'venue-name'));
+        if(multi) row.append(element('p',group.venue,'venue-name'));
         const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title} en ${group.venue}`);
         for(const screening of group.screenings) {
           const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
@@ -84,6 +89,8 @@ function render() {
       }
     }
     info.append(detail);
+    card.classList.add('clickable');
+    card.onclick = e => { if (e.target.closest('a') || e.target.closest('.film-toggle')) return; summary.click(); };
     const posterBox=element('div','','poster-box');
 const fallback=element('span','Sin imagen','poster-fallback');
 fallback.hidden=true;

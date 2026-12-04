@@ -20,7 +20,8 @@ async function wikipediaPoster(title: string, director = '', year?: number): Pro
         const src = page.thumbnail?.source; if (!src) continue;
         const text = norm(`${page.title} ${page.extract || ''}`);
         if (!text.includes(norm(title))) continue;
-        if ((year && text.includes(String(year))) || (last && text.includes(norm(last)))) return src;
+        const bare = !year && !last && norm(page.title).startsWith(norm(title)) && /\b(?:pelicula|film|movie)\b/.test(text);
+        if ((year && text.includes(String(year))) || (last && text.includes(norm(last))) || bare) return src;
       }
     } catch { /* se prueba el siguiente idioma */ }
   }
@@ -47,23 +48,39 @@ async function lookup(title: string, director = '', year?: number): Promise<stri
 }
 
 async function findPoster(title: string, director = '', year?: number) {
-  return (await lookup(title, director, year)) || (await wikipediaPoster(title, director, year));
+  const clean = posterCandidates(title, year).title || title;
+  return (await lookup(title, director, year)) || (await wikipediaPoster(clean, director, year));
 }
 
+// Sesión especial (ciclo, programa, "Otra vez… – Película"): su cartel suele llevar rótulos de la sala o del ciclo,
+// así que se prefiere el cartel oficial de la película.
+const GENERIC = /^(?:eventos?(?: especiales)?|events?|infantil|cine|cinema|movie|estrenos?|reestrenos?)$/i;
+export function isSpecial(s: Session) {
+  const cycles = [s.cycle, ...(s.cycles || [])].filter(c => c && !GENERIC.test(c.trim()));
+  return cycles.length > 0 || /\s[–—]\s/.test(s.title) || /^(?:otra vez|cine club|proyecto viridiana|terror[ií]ficamente|preestreno|reestreno)\b/i.test(s.title);
+}
+
+type Entry = string | { miss: number };
 export async function fillMissingPosters(sessions: Session[], previous: any, budgetMs = 120000) {
-  const cache: Record<string, string | null> = { ...(previous?.letterboxd || {}) };
-  const missing = [...new Set(sessions.filter(s => !s.poster && !s.posters?.length).map(s => s.title))];
-  const deadline = Date.now() + budgetMs;
-  // Solo se reintentan los fallos antiguos (null) si sobra tiempo; los aciertos se conservan siempre.
-  const todo = missing.filter(t => !(t in cache) || cache[t] === null && Math.random() < 0.2);
+  const cache: Record<string, Entry> = { ...(previous?.posterCache || {}) };
+  const wanted = (s: Session) => !s.poster && !s.posters?.length || isSpecial(s);
+  const titles = [...new Set(sessions.filter(wanted).map(s => s.title))];
+  const deadline = Date.now() + budgetMs, sixHours = 6 * 3600 * 1000;
+  // Los fallos se reintentan cada 6 h; los aciertos se conservan.
+  const todo = titles.filter(t => !(t in cache) || (typeof cache[t] !== 'string' && Date.now() - (cache[t] as any).miss > sixHours));
   for (let i = 0; i < todo.length && Date.now() < deadline; i += 3) {
     await Promise.all(todo.slice(i, i + 3).map(async t => {
       const d = sessions.find(s => s.title === t);
-      try { cache[t] = await findPoster(t, d?.director, d?.year); } catch { cache[t] = null; }
+      try { cache[t] = (await findPoster(t, d?.director, d?.year)) || { miss: Date.now() }; } catch { cache[t] = { miss: Date.now() }; }
     }));
   }
-  const out = sessions.map(s => (!s.poster && !s.posters?.length && cache[s.title]) ? { ...s, poster: cache[s.title]!, posters: [cache[s.title]!] } : s);
-  console.log(`Carteles: ${missing.length} sin cartel, ${missing.filter(t => cache[t]).length} encontrados fuera de las salas.`);
-  const keep = Object.fromEntries(Object.entries(cache).filter(([t]) => missing.includes(t) || cache[t]));
+  const out = sessions.map(s => {
+    const official = cache[s.title];
+    if (typeof official !== 'string' || !wanted(s)) return s;
+    const rest = [s.poster, ...(s.posters || [])].filter((u): u is string => Boolean(u) && u !== official);
+    return { ...s, poster: official, posters: [official, ...rest] };
+  });
+  console.log(`Carteles: ${titles.length} revisados, ${titles.filter(t => typeof cache[t] === 'string').length} con cartel oficial/externo.`);
+  const keep = Object.fromEntries(Object.entries(cache).filter(([t, v]) => typeof v === 'string' || titles.includes(t)));
   return { sessions: out, cache: keep };
 }

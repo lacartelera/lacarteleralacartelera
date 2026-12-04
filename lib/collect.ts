@@ -5,6 +5,7 @@ import { cinestudioUrl, collectOcine, collectOcineCalendar, collectReserva, coll
 import { culturalSources, collectCultural, parseStructured, readPage } from './cultural.ts';
 import { parsePosterCatalog, unifyPosters } from './poster-catalog.ts';
 import { madridDate, mergeSessions, parseBabel, parseFilmoteca, parseLys, parseLysCartelera } from './listings.ts';
+import { fillMissingPosters } from './letterboxd-build.ts';
 import type { Session } from './listings.ts';
 
 type Collection = { sessions: Session[]; partial?: boolean };
@@ -75,5 +76,6 @@ export async function getListings(previous: any = null) {
   const sessions = mergeSessions(unifyPosters(results.flatMap(r => r.sessions.map(s => ({ ...s, sourceName: r.source.name }))), results.flatMap(r => r.posters)))
     .filter(s => s.date >= today && isValenciaSession(s))
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  return { today, fetchedAt: new Date().toISOString(), sessions, sources: results.map(r => r.source) };
+  const filled = await fillMissingPosters(sessions, previous);
+  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, posterCache: filled.cache, sources: results.map(r => r.source) };
 }
