@@ -2,7 +2,8 @@ import { framePoster, posterSources } from './lib/posters.js';
 import { addDays, matches } from './lib/filters.js';
 import { venues } from './lib/venues.js';
 import { isValenciaSession } from './lib/geography.js';
-import { cycleGroups, groupFilms } from './lib/presentation.js';
+import { cycleGroups, groupFilms, unifyTitles } from './lib/presentation.js';
+import { isFilmContent } from './lib/content.js';
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
 let data;
@@ -46,20 +47,37 @@ function buildPoster(film, className) {
   }
   return box;
 }
+function trailerBlock(film) {
+  if (!film.trailer) {
+    const link = element('a','Buscar tráiler en español ↗','trailer-link');
+    safeLink(link,`https://www.youtube.com/results?search_query=${encodeURIComponent(`${film.title} tráiler oficial español`)}`);
+    return link;
+  }
+  const wrap = element('div','','trailer'), play = element('button','','trailer-play'); play.type = 'button'; play.setAttribute('aria-label',`Reproducir tráiler de ${film.title}`);
+  const thumb = element('img'); thumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(film.trailer)}/hqdefault.jpg`; thumb.alt = ''; thumb.loading = 'lazy';
+  play.append(thumb, element('span','▶','trailer-icon'));
+  play.onclick = () => {
+    const frame = document.createElement('iframe');
+    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(film.trailer)}?autoplay=1&rel=0&hl=es&cc_lang_pref=es`;
+    frame.title = `Tráiler de ${film.title}`; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true;
+    wrap.replaceChildren(frame);
+  };
+  wrap.append(play); return wrap;
+}
 let dialog;
 function openFilm(film) {
   if (!dialog) {
     dialog = document.createElement('dialog'); dialog.className = 'film-dialog'; dialog.setAttribute('aria-label','Cines y horarios');
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
-    dialog.addEventListener('close', () => document.body.classList.remove('dialog-open'));
+    dialog.addEventListener('close', () => { document.body.classList.remove('dialog-open'); dialog.replaceChildren(); });
     document.body.append(dialog);
   }
   dialog.replaceChildren();
   const close = element('button','×','dialog-close'); close.type = 'button'; close.setAttribute('aria-label','Cerrar'); close.onclick = () => dialog.close();
-  const head = element('div','','dialog-head'), text = element('div','','dialog-title');
-  text.append(element('h3',film.title), element('p',`${plural(film.venueNames.length,'cine','cines')} · ${plural(film.sessions.length,'sesión','sesiones')}`,'dialog-meta'));
-  const cycleLabel = film.cycles.join(' · '); if (cycleLabel) text.append(element('p',cycleLabel,'cycle-name'));
-  head.append(buildPoster(film,'dialog-poster'), text);
+  const head = element('div','','dialog-head');
+  head.append(element('h3',film.title));
+  const cycleLabel = film.cycles.join(' · '); if (cycleLabel) head.append(element('p',cycleLabel,'cycle-name'));
+  head.append(trailerBlock(film));
   dialog.append(close, head);
   for (const day of film.days) {
     const block = element('section','','dialog-day');
@@ -87,12 +105,10 @@ function filmTile(film) {
   const tile = element('button','','film-tile'); tile.type = 'button';
   const cines = film.venueNames.length, time = nextTime(film);
   tile.setAttribute('aria-label',`${film.title}: ${plural(cines,'cine','cines')}${time ? `, desde las ${time}` : ''}. Ver horarios`);
-  const box = buildPoster(film,'tile-poster');
-  const hover = element('span','','tile-hover');
-  hover.append(element('b',plural(cines,'cine','cines')));
-  if (time) hover.append(element('i',` · ${time}`));
-  box.append(hover);
-  tile.append(box, element('span',film.title,'tile-title'));
+  const cut = film.title.indexOf(': '), title = element('span','','tile-title');
+  title.append(element('b', cut > 0 ? film.title.slice(0,cut) : film.title, 't-main'));
+  if (cut > 0) title.append(element('i', film.title.slice(cut + 2), 't-sub'));
+  tile.append(buildPoster(film,'tile-poster'), title);
   tile.onclick = () => openFilm(film);
   return tile;
 }
@@ -152,7 +168,8 @@ async function fetchListings() {
     const next = await response.json(); if(!Array.isArray(next.sessions)) throw new Error('Invalid response'); data = next;
     data.today = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     // Las sesiones de Yelmo guardadas antes del cambio apuntan a un dominio que ya no existe.
-    data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
+    data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s) && isFilmContent(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
+    data.sessions = unifyTitles(data.sessions);
     const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
     $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}`;

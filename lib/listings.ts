@@ -1,7 +1,7 @@
 import { load } from 'cheerio';
 import { displayName } from './presentation.js';
 
-export type Session = { id: string; title: string; venue: string; date: string; time: string; vose: boolean; cycle: string; festival: boolean; details: string; url: string; poster?: string; posters?: string[]; posterPage?: string; rerelease?: boolean; free?: boolean; city?: string; director?: string; year?: number; cycles?: string[] };
+export type Session = { id: string; title: string; venue: string; date: string; time: string; vose: boolean; cycle: string; festival: boolean; details: string; url: string; poster?: string; posters?: string[]; posterPage?: string; rerelease?: boolean; free?: boolean; city?: string; director?: string; year?: number; cycles?: string[]; trailer?: string };
 export function madridDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

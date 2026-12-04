@@ -11,13 +11,14 @@ const NOT_A_FILM = /exposici[oó]n|taller|concierto|teatro|[oó]pera|ballet|visi
 type Film = NonNullable<ReturnType<typeof parseLetterboxdFilm>>;
 type Found = { poster: string; id: string; src: 'lb' | 'wiki' };
 type Entry = Found | { miss: number };
+const stats = { blocked: 0 };
 
 async function lookup(rawTitle: string, director = '', year?: number): Promise<Found | null> {
   const title = baseTitle(rawTitle);
   const c = posterCandidates(title, year);
   const thisYear = new Date().getUTCFullYear();
   let blocked = false;
-  const read = async (url: string) => { try { return await readPage(url, 6000); } catch (e: any) { if (/403|429|503/.test(e?.message)) blocked = true; return null; } };
+  const read = async (url: string) => { try { return await readPage(url, 6000); } catch (e: any) { if (/403|429|503/.test(e?.message)) { blocked = true; stats.blocked++; } return null; } };
   const sameTitle = (f: Film) => [f.name, ...f.alt].map(norm).includes(norm(c.title));
   const sameDirector = (f: Film) => !director || director.split(/,| y /).map(norm).some(n => n && f.directors.map(norm).join(' ').includes(n));
   const validated = Boolean(c.year || director);
@@ -97,6 +98,7 @@ export async function fillMissingPosters(sessions: Session[], previous: any, bud
   });
   const found = titles.filter(t => 'poster' in (cache[t] || {}));
   console.log(`Carteles: ${titles.length} películas, ${found.length} con cartel externo (${titles.filter(t => (cache[t] as Found)?.src === 'lb').length} de Letterboxd).`);
+  if (stats.blocked) console.log(`Letterboxd: ${stats.blocked} peticiones bloqueadas (403/429/503). Si es constante, Letterboxd está rechazando a GitHub Actions; los carteles saldrán de TMDB.`);
   const keep = Object.fromEntries(Object.entries(cache).filter(([t]) => titles.includes(t)));
   return { sessions: out, cache: keep };
 }

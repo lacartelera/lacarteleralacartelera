@@ -6,6 +6,8 @@ import { culturalSources, collectCultural, parseStructured, readPage } from './c
 import { parsePosterCatalog, unifyPosters } from './poster-catalog.ts';
 import { madridDate, mergeSessions, parseBabel, parseFilmoteca, parseLys, parseLysCartelera } from './listings.ts';
 import { fillMissingPosters } from './letterboxd-build.ts';
+import { enrichTmdb } from './tmdb.ts';
+import { isFilmContent } from './content.js';
 import type { Session } from './listings.ts';
 
 type Collection = { sessions: Session[]; partial?: boolean };
@@ -74,8 +76,9 @@ export async function getListings(previous: any = null) {
     }
   }));
   const sessions = mergeSessions(unifyPosters(results.flatMap(r => r.sessions.map(s => ({ ...s, sourceName: r.source.name }))), results.flatMap(r => r.posters)))
-    .filter(s => s.date >= today && isValenciaSession(s))
+    .filter(s => s.date >= today && isValenciaSession(s) && isFilmContent(s))
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  const filled = await fillMissingPosters(sessions, previous);
-  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, posterCache2: filled.cache, sources: results.map(r => r.source) };
+  const tmdb = await enrichTmdb(sessions, previous);
+  const filled = await fillMissingPosters(tmdb.sessions, previous);
+  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, posterCache2: filled.cache, tmdbCache: tmdb.cache, sources: results.map(r => r.source) };
 }
