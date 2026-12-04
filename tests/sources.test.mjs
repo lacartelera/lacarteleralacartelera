@@ -16,7 +16,7 @@ test('ticket metadata supplies dates, exact venue and language across movie page
 test('Yelmo uses published cinema identity and dates, and excludes other branches',()=>{
   const day={FilterDate:`/Date(${Date.parse('2026-11-04T06:00:00Z')})/`,Movies:[{Title:'Película',ProjectionType:'Movie',Formats:[{Language:'INGLÉS SUBTITULADO EN ESPAÑOL (VOSE)',Showtimes:[{Time:'20:15',ShowtimeId:'123'}]}]}]};
   const sessions=parseYelmo({d:{Cinemas:[{Key:'mercado-de-campanar',VistaId:'811',Dates:[day]},{Key:'vidanova-parc',VistaId:'1059',Dates:[day]}]}});
-  assert.equal(sessions.length,1);assert.equal(sessions[0].date,'2026-11-04');assert.equal(sessions[0].vose,true);assert.match(sessions[0].url,/cinemacode=811/);assert.equal(sessions[0].cycle,'');
+  assert.equal(sessions.length,1);assert.equal(sessions[0].date,'2026-11-04');assert.equal(sessions[0].vose,true);assert.match(sessions[0].url,/yelmocines\.es\/cartelera\/valencia\/mercado-de-campanar/);assert.equal(sessions[0].cycle,'');
 });
 
 test('UPV calendar preserves the explicit academic years and screening location',()=>{

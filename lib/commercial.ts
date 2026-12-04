@@ -65,15 +65,14 @@ export function parseYelmo(payload:any):Session[]{
       const stamp=String(day.FilterDate || '').match(/\/Date\((\d+)/)?.[1];
       const date=stamp?new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(stamp))):'';
       if(!date || !/^\d{2}:\d{2}$/.test(time.Time) || !movie.Title)continue;
-      const url=new URL('https://inetvis.yelmocines.es/compra/visSelectTickets.aspx');
-      url.searchParams.set('cinemacode',cinema.VistaId);url.searchParams.set('txtSessionId',time.ShowtimeId);
+      const url=new URL('https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar');
       sessions.push({id:`yelmo-${cinema.VistaId}-${time.ShowtimeId}`,title:displayName(movie.Title),venue:'Yelmo Mercado de Campanar',date,time:time.Time,url:url.href,poster:movie.Poster,cycle:movie.ProjectionType && !/^movie$/i.test(movie.ProjectionType)?movie.ProjectionType:'',vose:/VOSE|SUBTITUL/i.test(format.Language),festival:false,details:[movie.Director,format.Language,movie.RunTime?movie.RunTime+' min':''].filter(Boolean).join(' · ')});
     }
   }
   return sessions;
 }
 export async function collectYelmo(){
-  const response=await fetch('https://yelmocines.es/now-playing.aspx/GetNowPlaying',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:'{"cityKey": "valencia"}',signal:AbortSignal.timeout(12000)});
+  const response=await fetch('https://yelmocines.es/now-playing.aspx/GetNowPlaying',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8','Accept':'application/json, text/javascript, */*; q=0.01','User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept-Language':'es-ES,es;q=0.9','Origin':'https://yelmocines.es','Referer':'https://yelmocines.es/cartelera/valencia/mercado-de-campanar','X-Requested-With':'XMLHttpRequest'},body:'{"cityKey": "valencia"}',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error(`HTTP ${response.status}`);
   return parseYelmo(await response.json());
 }

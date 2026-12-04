@@ -124,7 +124,8 @@ async function fetchListings() {
     if(!response.ok) throw new Error('No listings');
     const next = await response.json(); if(!Array.isArray(next.sessions)) throw new Error('Invalid response'); data = next;
     data.today = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s));
+    // Las sesiones de Yelmo guardadas antes del cambio apuntan a un dominio que ya no existe.
+    data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
     const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
     $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}`;

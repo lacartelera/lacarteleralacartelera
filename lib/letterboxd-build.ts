@@ -2,6 +2,7 @@
 // Se reutilizan los de la última versión publicada para no repetir peticiones.
 import { posterCandidates, parseLetterboxdPoster, searchFilmSlugs } from './letterboxd.ts';
 import { readPage } from './cultural.ts';
+import { baseTitle } from './names.js';
 import type { Session } from './listings.ts';
 
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -48,8 +49,9 @@ async function lookup(title: string, director = '', year?: number): Promise<stri
 }
 
 async function findPoster(title: string, director = '', year?: number) {
-  const clean = posterCandidates(title, year).title || title;
-  return (await lookup(title, director, year)) || (await wikipediaPoster(clean, director, year));
+  const base = baseTitle(title);
+  const clean = posterCandidates(base, year).title || base;
+  return (await lookup(base, director, year)) || (await wikipediaPoster(clean, director, year));
 }
 
 // Sesión especial (ciclo, programa, "Otra vez… – Película"): su cartel suele llevar rótulos de la sala o del ciclo,
@@ -57,7 +59,7 @@ async function findPoster(title: string, director = '', year?: number) {
 const GENERIC = /^(?:eventos?(?: especiales)?|events?|infantil|cine|cinema|movie|estrenos?|reestrenos?)$/i;
 export function isSpecial(s: Session) {
   const cycles = [s.cycle, ...(s.cycles || [])].filter(c => c && !GENERIC.test(c.trim()));
-  return cycles.length > 0 || /\s[–—]\s/.test(s.title) || /^(?:otra vez|cine club|proyecto viridiana|terror[ií]ficamente|preestreno|reestreno)\b/i.test(s.title);
+  return cycles.length > 0 || /\s[–—]\s/.test(s.title) || /coloquio|\bpase\b|online|streaming/i.test(s.title) || /^(?:otra vez|cine club|proyecto viridiana|terror[ií]ficamente|preestreno|reestreno)\b/i.test(s.title);
 }
 
 type Entry = string | { miss: number };
