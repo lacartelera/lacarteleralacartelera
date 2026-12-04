@@ -53,7 +53,7 @@ export function groupFilms(sessions, merge = false) {
     return {
       title: film.sessions.map(x => x.title).reduce((a, b) => b.length < a.length ? b : a), date: film.date, sessions: film.sessions, days,
       venueNames: [...new Set(film.sessions.map(s => s.venue))],
-      poster: film.posterSessions[0]?.poster,
+      poster: film.posterSessions[0]?.poster, trailer: film.sessions.find(s => s.trailer)?.trailer,
       posters: [...new Set(film.posterSessions.flatMap(s => [s.poster, ...(s.posters || [])]).filter(Boolean))],
       cycles: [...new Set(film.sessions.flatMap(cycleGroups))],
     };
