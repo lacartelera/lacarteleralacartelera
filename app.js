@@ -2,7 +2,7 @@ import { framePoster, posterSources } from './lib/posters.js';
 import { addDays, matches } from './lib/filters.js';
 import { venues } from './lib/venues.js';
 import { isValenciaSession } from './lib/geography.js';
-import { cycleGroups, groupScreenings } from './lib/presentation.js';
+import { cycleGroups, groupFilms } from './lib/presentation.js';
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '' };
 let data;
@@ -37,7 +37,7 @@ function render() {
     }
   }
   const sessions = data.sessions.filter(s => matches(s,state,data.today));
-  const groups = groupScreenings(sessions);
+  const groups = groupFilms(sessions);
   $('#count').textContent = `${new Set(sessions.map(s=>s.title)).size} películas · ${sessions.length} sesiones${state.cycle ? ` · ${state.cycle}` : ''}`;
   const list = $('#listings'); list.replaceChildren();
   if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',(()=>{const src=data.sources.find(s=>s.name===state.venue);return state.venue && src && !src.available ? `No hemos podido leer la web de esta sala${src.error?` (${src.error})`:''}. Consulta su cartelera oficial.` : state.venue && !src ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.';})())); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
@@ -51,17 +51,28 @@ function render() {
     }
     const card = element('article','','card session');
     const info = element('div','','movie-info'), title = element('h3',session.title);
-    info.append(title,element('p',session.venue,'venue-name'));
-    const cycleLabel=cycleGroups(session).join(' · ');if(cycleLabel) info.append(element('p',cycleLabel,'cycle-name'));
-    const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title}`);
-    for(const screening of session.screenings) {
-      const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
-      if(screening.free === true) link.append(element('span','Gratis','language'));
-      if(screening.vose) link.append(element('span','VOSE','language'));
-      link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
-      times.append(link);
+    const multi = session.venues.length > 1, open = state.venue || session.venues.length === 1;
+    const summary = element('button','','film-toggle'); summary.type='button';
+    summary.append(title, element('p', multi ? `${session.venues.length} cines · ${session.sessions.length} sesiones` : session.venues[0].venue, 'venue-name'));
+    const cycleLabel=session.cycles.join(' · ');if(cycleLabel) summary.append(element('p',cycleLabel,'cycle-name'));
+    info.append(summary);
+    const detail = element('div','','venue-list'); detail.hidden = !open;
+    summary.setAttribute('aria-expanded', String(Boolean(open)));
+    summary.onclick = () => { detail.hidden = !detail.hidden; summary.setAttribute('aria-expanded', String(!detail.hidden)); card.classList.toggle('open', !detail.hidden); };
+    for(const group of session.venues) {
+      const row = element('div','','venue-row');
+      if(multi || !open) row.append(element('p',group.venue,'venue-name'));
+      const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title} en ${group.venue}`);
+      for(const screening of group.screenings) {
+        const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
+        if(screening.free === true) link.append(element('span','Gratis','language'));
+        if(screening.vose) link.append(element('span','VOSE','language'));
+        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
+        times.append(link);
+      }
+      row.append(times); detail.append(row);
     }
-    info.append(times);
+    info.append(detail);
     const posterBox=element('div','','poster-box');
 const fallback=element('span','Sin imagen','poster-fallback');
 fallback.hidden=true;
@@ -73,7 +84,7 @@ image.height=162;
 image.loading='lazy';
 image.decoding='async';
 
-const sources=posterSources(session) || [];
+const sources=posterSources({venue:session.venues[0].venue,poster:session.poster,posters:session.posters}) || [];
 
 if(!sources.length){
   fallback.hidden=false;
