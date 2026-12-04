@@ -40,7 +40,7 @@ function render() {
   const groups = groupScreenings(sessions);
   $('#count').textContent = `${new Set(sessions.map(s=>s.title)).size} películas · ${sessions.length} sesiones${state.cycle ? ` · ${state.cycle}` : ''}`;
   const list = $('#listings'); list.replaceChildren();
-  if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',state.venue && !data.sources.some(source=>source.name===state.venue && source.available) ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.')); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
+  if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',(()=>{const src=data.sources.find(s=>s.name===state.venue);return state.venue && src && !src.available ? `No hemos podido leer la web de esta sala${src.error?` (${src.error})`:''}. Consulta su cartelera oficial.` : state.venue && !src ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.';})())); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
   let currentDate, grid;
   for (const session of groups) {
     if (session.date !== currentDate) {
@@ -135,7 +135,7 @@ async function fetchListings() {
     const next = await response.json(); if(!Array.isArray(next.sessions)) throw new Error('Invalid response'); data = next;
     data.today = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s));
-    const failed = data.sources.filter(s => !s.available).map(s => s.name);
+    const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}`;
     renderVenueOptions();
         render();

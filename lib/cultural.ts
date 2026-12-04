@@ -14,7 +14,7 @@ export const culturalSources = [
 ];
 export async function readPage(url: string) {
   const response=await fetch(url,{signal:AbortSignal.timeout(10000),headers:{'User-Agent':'LaCarteleraValencia/1.0 (agenda cultural)'}});
-  if(!response.ok) throw new Error('Source unavailable');
+  if(!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
 }
 export function isFree(text: string) {

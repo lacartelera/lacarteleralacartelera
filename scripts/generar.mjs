@@ -1,57 +1,42 @@
 // Genera la carpeta "dist" con la web lista para GitHub Pages.
-// Lo ejecuta GitHub Actions cada pocos minutos: recoge las carteleras y crea listings.json.
-import { getListings } from '../netlify/functions/listings.mts';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+// Lo ejecuta GitHub Actions: recoge las carteleras y crea listings.json.
+import { getListings } from '../lib/collect.ts';
+import { copyFile, cp, mkdir, rm, writeFile } from 'node:fs/promises';
 
-const data = await getListings(true);
-if (!data.sessions.length) {
-  // Si no hay nada, falla a propósito: así se conserva la última versión publicada.
-  throw new Error('No se obtuvo ninguna sesión; no se publica.');
+// Última versión publicada: permite conservar durante 24 h las sesiones de salas cuya web falle hoy.
+async function publicadaAnterior() {
+  const repo = process.env.GITHUB_REPOSITORY; // "usuario/repositorio"
+  if (!repo) return null;
+  const [owner, name] = repo.split('/');
+  const base = name.toLowerCase() === `${owner.toLowerCase()}.github.io` ? '' : `${name}/`;
+  try {
+    const response = await fetch(`https://${owner}.github.io/${base}listings.json`, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data?.sessions) ? data : null;
+  } catch { return null; }
+}
+
+const previous = await publicadaAnterior();
+const data = await getListings(previous);
+
+// Si hoy no se obtiene nada pero ya había una versión con datos, se conserva esa (el despliegue falla a propósito).
+// Si nunca hubo datos, se publica igualmente para que la web cargue y muestre qué fuentes fallan y por qué.
+if (!data.sessions.length && previous?.sessions?.length) {
+  throw new Error('No se obtuvo ninguna sesión; se conserva la última versión publicada.');
 }
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('vendor', 'dist/vendor', { recursive: true });
 await cp('lib', 'dist/lib', { recursive: true, filter: src => !src.endsWith('.ts') });
-await cp('styles.css', 'dist/styles.css');
+for (const file of ['index.html', 'app.js', 'styles.css']) await copyFile(file, `dist/${file}`);
 await writeFile('dist/listings.json', JSON.stringify(data));
 await writeFile('dist/.nojekyll', '');
 
-// Copias de index.html y app.js adaptadas a GitHub Pages (el original sigue valiendo para Netlify).
-async function adaptar(archivo, cambios, obligatorio = false) {
-  let texto = await readFile(archivo, 'utf8');
-  for (const [buscar, poner] of cambios) {
-    if (!texto.includes(buscar)) {
-      if (obligatorio) throw new Error(`No se encontró en ${archivo}: ${buscar}`);
-      console.warn(`Aviso: no se encontró en ${archivo}: ${buscar}`);
-      continue;
-    }
-    texto = texto.replaceAll(buscar, poner);
-  }
-  return texto;
-}
-
-await writeFile('dist/index.html', await adaptar('index.html', [
-  ['href="/styles.css"', 'href="styles.css"'],
-  ['src="/vendor/smartcrop.js"', 'src="vendor/smartcrop.js"'],
-  ['src="/app.js"', 'src="app.js"'],
-  ['<meta charset="UTF-8">', '<meta charset="UTF-8"><meta name="referrer" content="no-referrer">'],
-], true));
-
-await writeFile('dist/app.js', await adaptar('app.js', [
-  ["'/.netlify/functions/listings'", "'listings.json'"],
-], false));
-
-// Sin las funciones de Netlify, los carteles se cargan directamente desde la web de cada cine.
-await writeFile('dist/lib/posters.js', await adaptar('lib/posters.js', [
-  ["sources.push({url:`/.netlify/functions/cinema-poster?url=${encodeURIComponent(url)}`,label:session.venue});", ''],
-  ["sources.push({url:`/.netlify/functions/letterboxd-poster?${params}`,label:'Letterboxd'});", ''],
-]));
-
 console.log(`Listo: ${data.sessions.length} sesiones, ${data.sources.filter(s => s.available).length}/${data.sources.length} fuentes disponibles.`);
-
-console.log('Fuentes que han fallado:');
-
-data.sources
-  .filter(s => !s.available)
-  .forEach(s => console.log('-', s.name));
+const failed = data.sources.filter(s => !s.available);
+if (failed.length) {
+  console.log('Fuentes que han fallado:');
+  for (const s of failed) console.log(`- ${s.name}: ${s.error || 'error'}`);
+}
