@@ -1,6 +1,7 @@
 // Genera la carpeta "dist" con la web lista para GitHub Pages.
 // Lo ejecuta GitHub Actions: recoge las carteleras y crea listings.json.
 import { getListings } from '../lib/collect.ts';
+import { stamp } from './stamp.mjs';
 import { copyFile, cp, mkdir, rm, writeFile } from 'node:fs/promises';
 
 // Última versión publicada: permite conservar durante 24 h las sesiones de salas cuya web falle hoy.
@@ -31,6 +32,7 @@ await mkdir('dist', { recursive: true });
 await cp('vendor', 'dist/vendor', { recursive: true });
 await cp('lib', 'dist/lib', { recursive: true, filter: src => !src.endsWith('.ts') });
 for (const file of ['index.html', 'app.js', 'styles.css']) await copyFile(file, `dist/${file}`);
+await stamp('dist');
 await writeFile('dist/listings.json', JSON.stringify(data));
 await writeFile('dist/.nojekyll', '');
 

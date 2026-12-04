@@ -5,6 +5,7 @@ import { isValenciaSession } from './lib/geography.js';
 import { cycleGroups, groupFilms } from './lib/presentation.js';
 import { unifyTitles } from './lib/names.js';
 import { isFilmContent } from './lib/content.js';
+window.__lc = 1;
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
 let data;
