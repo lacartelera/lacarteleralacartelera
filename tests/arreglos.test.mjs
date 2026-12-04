@@ -33,3 +33,17 @@ test('Cinestudio d’Or: semana publicada y horarios por día',()=>{
   assert.deepEqual(sessions.slice(0,4).map(({date,time})=>[date,time]),[['2026-11-30','18:10'],['2026-12-01','18:10'],['2026-12-02','18:10'],['2026-12-02','22:10']]);
   assert.ok(sessions.every(isValenciaSession));
 });
+
+test('Cinestudio d’Or: el lector alternativo no depende de la estructura HTML',async()=>{
+  const {parseCinestudioFlexible}=await import('../lib/commercial.ts');
+  const film=(slug,title,range,times,version)=>`<div class="post"><a href="https://www.cinestudiodor.es/2026/11/${slug}.html"><img src="https://img.test/${slug}.jpg"></a><p>${range}</p><p>${times}</p><p>${version}</p><h3 class="post-title"><a href="https://www.cinestudiodor.es/2026/11/${slug}.html">${title}</a></h3><a href="https://tickets.test/">COMPRA ONLINE</a></div>`;
+  const html=`<html><body><nav>Horario de taquilla 17:00h.</nav>${film('rebuilding','REBUILDING (V.O.S.)','30 noviembre — 6 diciembre','16:30h. 20:30h.','Versión original subtitulada / digital')}${film('ser-querido','EL SER QUERIDO','30 noviembre — 6 diciembre','18:10h. 22:10h. ( L M 18:10h. )','versión doblada / digital')}${film('odisea','LA ODISEA','7 — 13 diciembre','16:30h. 21:30h.','versión doblada / digital')}</body></html>`;
+  const result=parseCinestudioFlexible(html,'2026-12-04');
+  assert.equal(result.titles,3);assert.equal(result.ranges,3);
+  const rebuilding=result.sessions.filter(s=>/rebuilding/i.test(s.title));
+  assert.deepEqual(rebuilding.map(s=>[s.date,s.time]),[['2026-12-04','16:30'],['2026-12-04','20:30'],['2026-12-05','16:30'],['2026-12-05','20:30'],['2026-12-06','16:30'],['2026-12-06','20:30']]);
+  assert.ok(rebuilding.every(s=>s.vose && s.poster==='https://img.test/rebuilding.jpg' && isValenciaSession(s)));
+  assert.equal(result.sessions.filter(s=>/ser querido/i.test(s.title)).length,6);
+  assert.ok(result.sessions.every(s=>s.time!=='17:00'));
+  assert.ok(result.sessions.some(s=>/odisea/i.test(s.title) && s.date==='2026-12-07'));
+});

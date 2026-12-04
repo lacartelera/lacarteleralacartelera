@@ -1,7 +1,7 @@
 // Recoge las carteleras de todas las fuentes. Lo usa scripts/generar.mjs (GitHub Actions).
 // No depende de ningún servicio externo de alojamiento: solo lee webs públicas con fetch.
 import { isValenciaSession } from './geography.js';
-import { cinestudioUrl, collectOcine, collectOcineCalendar, collectReserva, collectYelmo, commercialSources, ocineUrl, parseCinestudio } from './commercial.ts';
+import { cinestudioUrl, collectOcine, collectOcineCalendar, collectReserva, collectYelmo, commercialSources, ocineUrl, parseCinestudio, parseCinestudioFlexible } from './commercial.ts';
 import { culturalSources, collectCultural, parseStructured, readPage } from './cultural.ts';
 import { parsePosterCatalog, unifyPosters } from './poster-catalog.ts';
 import { madridDate, mergeSessions, parseBabel, parseFilmoteca, parseLys, parseLysCartelera } from './listings.ts';
@@ -13,7 +13,7 @@ type Collection = { sessions: Session[]; partial?: boolean };
 function describeError(error: unknown) {
   const e = error as { name?: string; message?: string; cause?: { code?: string } };
   if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return 'tiempo agotado';
-  return String(e?.cause?.code || e?.message || 'error').slice(0, 80);
+  return String(e?.cause?.code || e?.message || 'error').slice(0, 160);
 }
 
 // `previous` es la última cartelera publicada: si una web falla hoy, se conservan sus sesiones durante 24 h.
@@ -39,9 +39,18 @@ export async function getListings(previous: any = null) {
       return { sessions: [...official, ...secondary] };
     } },
     { name: 'Cinestudio d’Or', url: cinestudioUrl, coverage: 'Horarios semanales publicados por la sala; entradas como respaldo.', collect: async () => {
-      try { const direct = parseCinestudio(await readPage(cinestudioUrl), today); if (direct.length) return { sessions: direct }; } catch { /* se prueba el respaldo */ }
+      let official = '';
+      try {
+        const html = await readPage(cinestudioUrl);
+        const direct = parseCinestudio(html, today);
+        if (direct.length) return { sessions: direct };
+        const flexible = parseCinestudioFlexible(html, today);
+        if (flexible.sessions.length) return { sessions: flexible.sessions };
+        official = `web oficial sin horarios legibles (${flexible.titles} títulos, ${flexible.ranges} fechas, ${html.length} bytes)`;
+      } catch (error) { official = `web oficial: ${describeError(error)}`; }
       const backup = commercialSources.find(source => source.name === 'Cinestudio d’Or')!;
-      return collectReserva(await readPage(backup.url), backup.name, backup.url, Date.now() + 16000);
+      try { return await collectReserva(await readPage(backup.url), backup.name, backup.url, Date.now() + 16000); }
+      catch (error) { throw new Error(`${official}; entradas: ${describeError(error)}`); }
     } },
     ...commercialSources.filter(source => source.name !== 'Cinestudio d’Or').map(source => ({ ...source, coverage: 'Sesiones fechadas publicadas por la sala y su plataforma oficial de entradas.', collect: async () => {
       if (source.kind === 'yelmo') return { sessions: await collectYelmo() };
