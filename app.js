@@ -4,7 +4,7 @@ import { venues } from './lib/venues.js';
 import { isValenciaSession } from './lib/geography.js';
 import { cycleGroups, groupFilms } from './lib/presentation.js';
 const $ = selector => document.querySelector(selector);
-const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '' };
+const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
 let data;
 const dateLabel = date => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' }).format(new Date(`${date}T12:00:00Z`));
 function element(tag, text, className) { const el = document.createElement(tag); if (text) el.textContent = text; if (className) el.className = className; return el; }
@@ -19,45 +19,19 @@ function renderVenueOptions() {
   select.value=state.venue;
 }
 renderVenueOptions();
-const longDate = date => new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Madrid'}).format(new Date(`${date}T12:00:00Z`));
-let dialog;
-function openFilm(film) {
-  if (!dialog) {
-    dialog = document.createElement('dialog'); dialog.className = 'film-dialog'; dialog.setAttribute('aria-label','Cines y horarios');
-    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
-    dialog.addEventListener('close', () => document.body.classList.remove('dialog-open'));
-    document.body.append(dialog);
-  }
-  dialog.replaceChildren();
-  const close = element('button','×','dialog-close'); close.type = 'button'; close.setAttribute('aria-label','Cerrar'); close.onclick = () => dialog.close();
-  const head = element('div','','dialog-head'); head.append(element('h3',film.title));
-  const cycleLabel = film.cycles.join(' · '); if (cycleLabel) head.append(element('p',cycleLabel,'cycle-name'));
-  dialog.append(close, head);
-  for (const day of film.days) {
-    const block = element('section','','dialog-day');
-    block.append(element('h4',longDate(day.date),'day-label'));
-    for (const group of day.venues) {
-      block.append(element('p',group.venue,'venue-name'));
-      const times = element('div','','session-times'); times.setAttribute('aria-label',`Horarios de ${film.title} en ${group.venue}`);
-      for (const screening of group.screenings) {
-        const link = element('a',screening.time || 'Consultar','session-link'); safeLink(link,screening.url); link.removeAttribute('target');
-        if (screening.free === true) link.append(element('span','Gratis','language'));
-        if (screening.vose) link.append(element('span','VOSE','language'));
-        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
-        times.append(link);
-      }
-      block.append(times);
-    }
-    dialog.append(block);
-  }
-  document.body.classList.add('dialog-open');
-  dialog.showModal();
-  dialog.scrollTop = 0;
+const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
+const longDate = date => cap(new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Madrid'}).format(new Date(`${date}T12:00:00Z`)));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Primera sesión que aún no ha empezado (hoy) o la más temprana del primer día.
+function nextTime(film) {
+  const first = film.days[0], times = first.venues.flatMap(v => v.screenings.map(x => x.time)).filter(Boolean).sort();
+  if (!times.length) return '';
+  if (first.date !== data?.today) return times[0];
+  const now = new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/Madrid'}).format(new Date());
+  return times.find(t => t >= now) || '';
 }
-function filmTile(film) {
-  const tile = element('button','','film-tile'); tile.type = 'button';
-  tile.setAttribute('aria-label',`${film.title}: ver cines y horarios`);
-  const box = element('span','','tile-poster');
+function buildPoster(film, className) {
+  const box = element('span','',className);
   const fallback = element('span','Sin imagen','poster-fallback'); fallback.hidden = true; box.append(fallback);
   const showFallback = () => { fallback.hidden = false; box.classList.add('no-image'); };
   const sources = posterSources({venue:film.venueNames[0],poster:film.poster,posters:film.posters}) || [];
@@ -70,6 +44,54 @@ function filmTile(film) {
     image.onload = () => { fallback.hidden = true; void framePoster(image); };
     load(); box.append(image);
   }
+  return box;
+}
+let dialog;
+function openFilm(film) {
+  if (!dialog) {
+    dialog = document.createElement('dialog'); dialog.className = 'film-dialog'; dialog.setAttribute('aria-label','Cines y horarios');
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => document.body.classList.remove('dialog-open'));
+    document.body.append(dialog);
+  }
+  dialog.replaceChildren();
+  const close = element('button','×','dialog-close'); close.type = 'button'; close.setAttribute('aria-label','Cerrar'); close.onclick = () => dialog.close();
+  const head = element('div','','dialog-head'), text = element('div','','dialog-title');
+  text.append(element('h3',film.title), element('p',`${plural(film.venueNames.length,'cine','cines')} · ${plural(film.sessions.length,'sesión','sesiones')}`,'dialog-meta'));
+  const cycleLabel = film.cycles.join(' · '); if (cycleLabel) text.append(element('p',cycleLabel,'cycle-name'));
+  head.append(buildPoster(film,'dialog-poster'), text);
+  dialog.append(close, head);
+  for (const day of film.days) {
+    const block = element('section','','dialog-day');
+    block.append(element('h4',longDate(day.date),'day-label'));
+    for (const group of day.venues) {
+      const row = element('div','','venue-row');
+      row.append(element('p',group.venue,'venue-name'));
+      const times = element('div','','session-times'); times.setAttribute('aria-label',`Horarios de ${film.title} en ${group.venue}`);
+      for (const screening of group.screenings) {
+        const link = element('a',screening.time || 'Consultar','session-link'); safeLink(link,screening.url); link.removeAttribute('target');
+        if (screening.free === true) link.append(element('span','Gratis','language'));
+        if (screening.vose) link.append(element('span','VOSE','language'));
+        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
+        times.append(link);
+      }
+      row.append(times); block.append(row);
+    }
+    dialog.append(block);
+  }
+  document.body.classList.add('dialog-open');
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function filmTile(film) {
+  const tile = element('button','','film-tile'); tile.type = 'button';
+  const cines = film.venueNames.length, time = nextTime(film);
+  tile.setAttribute('aria-label',`${film.title}: ${plural(cines,'cine','cines')}${time ? `, desde las ${time}` : ''}. Ver horarios`);
+  const box = buildPoster(film,'tile-poster');
+  const hover = element('span','','tile-hover');
+  hover.append(element('b',plural(cines,'cine','cines')));
+  if (time) hover.append(element('i',` · ${time}`));
+  box.append(hover);
   tile.append(box, element('span',film.title,'tile-title'));
   tile.onclick = () => openFilm(film);
   return tile;
@@ -94,6 +116,11 @@ function render() {
   const sessions = data.sessions.filter(s => matches(s,state,data.today));
   const merged = state.period !== 'today' && !state.day;
   const groups = groupFilms(sessions, merged);
+  document.querySelectorAll('[data-sort]').forEach(b => toggle(b, b.dataset.sort === state.sort));
+  if (state.sort === 'popular') {
+    const bySessions = (a, b) => b.sessions.length - a.sessions.length || a.title.localeCompare(b.title, 'es');
+    groups.sort(merged ? bySessions : (a, b) => a.date.localeCompare(b.date) || bySessions(a, b));
+  }
   $('#count').textContent = `${new Set(sessions.map(s=>s.title)).size} películas · ${sessions.length} sesiones${state.cycle ? ` · ${state.cycle}` : ''}`;
   const list = $('#listings'); list.replaceChildren();
   if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',(()=>{const src=data.sources.find(s=>s.name===state.venue);return state.venue && src && !src.available ? `No hemos podido leer la web de esta sala${src.error?` (${src.error})`:''}. Consulta su cartelera oficial.` : state.venue && !src ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.';})())); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
@@ -152,6 +179,15 @@ $('#cycle-filter').onchange=event=>{
   render();
 };
 $('#venue-filter').onchange=event=>{state.venue=event.target.value;render();};
+document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { state.sort = b.dataset.sort; render(); });
+const themeButton = $('#theme');
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeButton.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
+  try { localStorage.setItem('theme', theme); } catch {}
+}
+themeButton.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+applyTheme(document.documentElement.dataset.theme || 'dark');
 $('#reset').onclick=reset; $('#refresh').onclick=fetchListings;
 fetchListings();
 

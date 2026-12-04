@@ -77,5 +77,5 @@ export async function getListings(previous: any = null) {
     .filter(s => s.date >= today && isValenciaSession(s))
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const filled = await fillMissingPosters(sessions, previous);
-  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, posterCache: filled.cache, sources: results.map(r => r.source) };
+  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, posterCache2: filled.cache, sources: results.map(r => r.source) };
 }

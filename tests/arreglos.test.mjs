@@ -47,3 +47,23 @@ test('Cinestudio d’Or: el lector alternativo no depende de la estructura HTML'
   assert.ok(result.sessions.every(s=>s.time!=='17:00'));
   assert.ok(result.sessions.some(s=>/odisea/i.test(s.title) && s.date==='2026-12-07'));
 });
+
+import {baseTitle} from '../lib/names.js';
+import {groupFilms} from '../lib/presentation.js';
+import {parseLetterboxdFilm,largePoster} from '../lib/letterboxd.ts';
+test('Dune y Dune: Parte Uno son la misma película; Parte Dos no',()=>{
+ assert.equal(baseTitle('Dune: Parte Uno'),'Dune');
+ assert.equal(baseTitle('Dune: Parte Dos'),'Dune: Parte Dos');
+ const s=(title,venue)=>({title,venue,date:'2026-12-04',time:'20:00',url:'x',cycle:''});
+ assert.equal(groupFilms([s('Dune','A'),s('Dune: Parte Uno','B'),s('Dune: Parte Dos','A')],true).length,2);
+});
+test('el filmId de Letterboxd une títulos distintos',()=>{
+ const s=(title,venue,filmId)=>({title,venue,date:'2026-12-04',time:'20:00',url:'x',cycle:'',filmId});
+ assert.equal(groupFilms([s('Ahora los suegros son ellos','A','focker-in-law'),s('Focker In-Law','B','focker-in-law'),s('Otra','C','otra')],true).length,2);
+});
+test('ficha de Letterboxd: nombre, año y cartel grande',()=>{
+ const html='<script type="application/ld+json">{"@type":"Movie","name":"Dune","dateCreated":"2021","director":[{"name":"Denis Villeneuve"}],"image":"https://a.ltrbxd.com/resized/film-poster/1/2/3/4/5/12345-dune-2021-0-230-0-345-crop.jpg?v=a"}</script>';
+ const f=parseLetterboxdFilm(html);
+ assert.equal(f.name,'Dune');assert.equal(f.year,2021);
+ assert.match(largePoster(f.poster),/-0-500-0-750-crop/);
+});

@@ -56,3 +56,67 @@ body.dialog-open{overflow:hidden}
 .tile-title{margin:12px 0 0;font-size:13.5px;font-weight:600;letter-spacing:-.1px;color:#2b2b2b;min-height:calc(2 * 1.25em)}
 .date-heading{margin:30px 0 18px}
 @media(max-width:580px){.film-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:30px 14px}}
+
+/* ---- Propuesta v6: cartel como protagonista, información bajo demanda ---- */
+.date-heading{text-transform:none}
+.film-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:36px 22px}
+.tile-poster img{filter:saturate(.85) contrast(1.03);opacity:.94;transition:filter .2s,opacity .2s}
+.film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:none;opacity:1}
+.tile-hover{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:26px 10px 9px;font-size:12px;color:#fff;background:linear-gradient(transparent,#000000d9);opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none}
+.tile-hover b{font-weight:650}.tile-hover i{font-style:normal;opacity:.85}
+.film-tile:hover .tile-hover,.film-tile:focus-visible .tile-hover{opacity:1;transform:none}
+.sort{display:flex;gap:6px}.sort button{font-size:12px;padding:6px 11px}
+.agenda-meta{align-items:center}
+header .container{flex-wrap:wrap}
+.theme-toggle{font-size:12px;flex-shrink:0}
+/* Ventana */
+.film-dialog{width:min(640px,calc(100vw - 24px))}
+.dialog-head{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start;padding-right:44px}
+.dialog-poster{display:block;position:relative;aspect-ratio:2/3;width:120px;border-radius:6px;overflow:hidden;background:#f1f1f1;isolation:isolate;box-shadow:0 1px 3px #0003}
+.dialog-poster img{display:block;width:100%;height:100%;object-fit:cover}
+.dialog-poster.no-image{background:transparent;border:1px solid #8884}
+.dialog-title h3{margin:2px 0 6px}
+.film-dialog .dialog-meta{font-size:13px;margin:0 0 6px}
+.dialog-day{margin-top:20px}
+.dialog-day .day-label{text-transform:none;font-size:13px;letter-spacing:.01em}
+.dialog-day .venue-row+.venue-row{margin-top:2px}
+@media(max-width:580px){.film-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:26px 12px}.dialog-head{grid-template-columns:84px minmax(0,1fr);gap:12px}.dialog-poster{width:84px}}
+@media(hover:none){.tile-hover{display:none}}
+
+/* ---- Modo oscuro ---- */
+html[data-theme="dark"]{color-scheme:dark;background:#0d0d0f;color:#ececf0}
+html[data-theme="dark"] body{background:#0d0d0f}
+html[data-theme="dark"] header{background:transparent}
+html[data-theme="dark"] .search{background:#1a1a1e;color:#ececf0;border-color:#26262b}
+html[data-theme="dark"] .search::placeholder{color:#7d7d86}
+html[data-theme="dark"] button{background:#151518;color:#c9c9d0;border-color:#2a2a30}
+html[data-theme="dark"] button:hover{background:#212126;color:#fff}
+html[data-theme="dark"] .active,html[data-theme="dark"] .active:hover,html[data-theme="dark"] .active:focus-visible,html[data-theme="dark"] button:active{background:#f2f2f2;color:#0d0d0f;border-color:#f2f2f2}
+html[data-theme="dark"] #refresh,html[data-theme="dark"] .heading button{background:transparent;border:0;color:#9a9aa3}
+html[data-theme="dark"] .filter-panel{background:#131316;border-color:#26262b}
+html[data-theme="dark"] .filter-row+.filter-row{border-color:#232327}
+html[data-theme="dark"] .filter-label{color:#9a9aa3}
+html[data-theme="dark"] .filter-label span{border-color:#34343a;color:#9a9aa3}
+html[data-theme="dark"] :is(#cycle-filter,#venue-filter){background-color:#151518;color:#c9c9d0;border-color:#2a2a30;color-scheme:dark}
+html[data-theme="dark"] :is(#cycle-filter,#venue-filter).active{background-color:#f2f2f2;color:#0d0d0f;border-color:#f2f2f2;color-scheme:light}
+html[data-theme="dark"] :is(#cycle-filter,#venue-filter) option{background:#151518;color:#ececf0}
+html[data-theme="dark"] #status,html[data-theme="dark"] .agenda-meta p,html[data-theme="dark"] .legal{color:#8a8a93}
+html[data-theme="dark"] .date-heading,html[data-theme="dark"] h1,html[data-theme="dark"] h2{color:#f2f2f2}
+html[data-theme="dark"] .empty{border-color:#2a2a30;color:#a0a0a8}
+html[data-theme="dark"] .skeleton{background:#18181b}
+html[data-theme="dark"] a{color:inherit}
+html[data-theme="dark"] button:focus-visible,html[data-theme="dark"] input:focus-visible,html[data-theme="dark"] a:focus-visible,html[data-theme="dark"] .film-tile:focus-visible{outline-color:#bbb}
+html[data-theme="dark"] .film-tile{color:#ececf0}
+html[data-theme="dark"] .tile-title{color:#e8e8ec}
+html[data-theme="dark"] .tile-poster{background:#1a1a1e;box-shadow:none}
+html[data-theme="dark"] .tile-poster.no-image{background:#131316;border:1px solid #2a2a30}
+html[data-theme="dark"] .poster-fallback{color:#777}
+html[data-theme="dark"] .film-tile:hover .tile-poster{box-shadow:0 8px 24px #000000b0}
+html[data-theme="dark"] .film-dialog{background:#17171a;color:#ececf0;box-shadow:0 24px 80px #000000cc;border:1px solid #2a2a30}
+html[data-theme="dark"] .film-dialog::backdrop{background:rgba(0,0,0,.65)}
+html[data-theme="dark"] .film-dialog p{color:#9a9aa3}
+html[data-theme="dark"] .film-dialog .dialog-day .venue-name{color:#c9c9d0}
+html[data-theme="dark"] .dialog-day .day-label{border-color:#2a2a30;color:#f2f2f2}
+html[data-theme="dark"] .dialog-close{background:#1f1f23}
+html[data-theme="dark"] .session-link,html[data-theme="dark"] .session-link:visited{background:#25252a;color:#ececf0}
+html[data-theme="dark"] .session-link:hover,html[data-theme="dark"] .session-link:active,html[data-theme="dark"] .session-link:visited:hover{background:#f2f2f2;color:#0d0d0f}

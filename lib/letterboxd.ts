@@ -56,3 +56,29 @@ export function searchFilmSlugs(html:string) {
   });
   return [...slugs].slice(0,5);
 }
+
+// Ficha completa de la película en Letterboxd (nombre, año, director y cartel).
+export function parseLetterboxdFilm(html: string) {
+  const $=load(html);
+  for(const script of $('script[type="application/ld+json"]').toArray()) {
+    try {
+      const parsed=JSON.parse($(script).text().replace(/\/\*\s*(?:<!\[CDATA\[|\]\]>)\s*\*\//g,'').trim());
+      const movies=Array.isArray(parsed) ? parsed : parsed['@graph'] || [parsed];
+      for(const movie of movies) {
+        if(movie['@type']!=='Movie') continue;
+        const poster=typeof movie.image==='string' ? movie.image : movie.image?.url;
+        if(typeof poster!=='string' || !/^https:\/\/a\.ltrbxd\.com\/resized\/(?:film-poster|sm\/upload)\//.test(poster)) continue;
+        return {
+          name:String(movie.name || ''),
+          alt:[movie.alternateName || []].flat().filter((v:any)=>typeof v==='string') as string[],
+          year:Number(String(movie.dateCreated || movie.datePublished || '').slice(0,4)) || 0,
+          directors:(Array.isArray(movie.director)?movie.director:[movie.director]).filter(Boolean).map((d:any)=>String(d.name || '')),
+          poster,
+        };
+      }
+    } catch { /* ficha mal formada: se ignora */ }
+  }
+  return null;
+}
+// Letterboxd sirve el mismo cartel a varios tamaños; se pide el grande y, si no existe, el original.
+export function largePoster(url: string) { return url.replace(/-0-\d+-0-\d+-crop/, '-0-500-0-750-crop'); }
