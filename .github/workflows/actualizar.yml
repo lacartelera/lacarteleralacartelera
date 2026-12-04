@@ -27,6 +27,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: node --experimental-strip-types scripts/generar.mjs
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
