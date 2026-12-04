@@ -5,6 +5,7 @@ import { isValenciaSession } from './lib/geography.js';
 import { cycleGroups, groupFilms } from './lib/presentation.js';
 import { unifyTitles, mergeSamePoster } from './lib/names.js';
 import { isFilmContent } from './lib/content.js';
+import { hourTable } from './lib/hours.js';
 window.__lc = 1;
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
@@ -22,6 +23,8 @@ function renderVenueOptions() {
   select.value=state.venue;
 }
 renderVenueOptions();
+// Año junto al título, salvo que el propio título ya lo lleve entre paréntesis.
+const yearText = film => film.year && !/\((?:[^)]*,\s*)?(?:19|20)\d{2}\)/.test(film.title) ? `(${film.year})` : '';
 const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const longDate = date => cap(new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Madrid'}).format(new Date(`${date}T12:00:00Z`)));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -77,7 +80,8 @@ function openFilm(film) {
   dialog.replaceChildren();
   const close = element('button','×','dialog-close'); close.type = 'button'; close.setAttribute('aria-label','Cerrar'); close.onclick = () => dialog.close();
   const head = element('div','','dialog-head');
-  head.append(element('h3',film.title));
+  const heading = element('h3',film.title), yearLabel = yearText(film); if (yearLabel) heading.append(element('span',` ${yearLabel}`,'t-year'));
+  head.append(heading);
   const cycleLabel = film.cycles.join(' · '); if (cycleLabel) head.append(element('p',cycleLabel,'cycle-name'));
   head.append(trailerBlock(film));
   dialog.append(close, head);
@@ -86,27 +90,29 @@ function openFilm(film) {
     const label = element('h4',longDate(day.date),'day-label'), rel = day.date === data.today ? 'Hoy' : day.date === addDays(data.today,1) ? 'Mañana' : '';
     if (rel) label.append(element('small',rel,'day-rel'));
     block.append(label);
-    // Filas por hora de inicio (16 h, 18 h, 19 h…): de un vistazo se ve qué sesiones hay a cada hora y en qué cine.
-    const slots = new Map();
-    for (const group of day.venues) for (const screening of group.screenings) {
-      const hour = /^\d{1,2}:/.test(screening.time || '') ? String(parseInt(screening.time, 10)) : '';
-      if (!slots.has(hour)) slots.set(hour, []);
-      slots.get(hour).push(screening);
-    }
-    for (const hour of [...slots.keys()].sort((a, b) => (a === '') - (b === '') || a - b)) {
-      const row = element('div','','hour-row'), items = element('div','','hour-items');
-      row.append(element('span', hour ? `${hour} h` : 'Sin hora','hour-label'), items);
-      for (const screening of slots.get(hour).sort((a, b) => a.time.localeCompare(b.time) || a.venue.localeCompare(b.venue,'es'))) {
-        const link = element('a','','session-link'), top = element('span','','s-top'); safeLink(link,screening.url); link.removeAttribute('target');
-        top.append(element('b',screening.time || 'Consultar','s-time'));
-        if (screening.free === true) top.append(element('span','Gratis','language'));
-        if (screening.vose) top.append(element('span','VOSE','language'));
-        link.append(top, element('span',screening.venue,'s-venue'));
-        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
-        items.append(link);
+    // Tabla cine × hora: una fila por cine y una columna por hora de inicio. Las sesiones de la misma hora
+    // quedan en la misma columna, una debajo de otra, para compararlas de un vistazo.
+    const { hours, rows } = hourTable(day.venues);
+    const table = element('div','','hour-table');
+    table.style.setProperty('--cols', hours.length);
+    table.append(element('span','','ht-corner'));
+    for (const hour of hours) table.append(element('span', hour === '' ? 'Sin hora' : `${hour} h`,'ht-hour'));
+    for (const row of rows) {
+      table.append(element('span',row.venue,'ht-venue'));
+      for (const cell of row.cells) {
+        const box = element('div','','ht-cell');
+        for (const screening of cell) {
+          const link = element('a','','session-link'); safeLink(link,screening.url); link.removeAttribute('target');
+          link.append(element('b',screening.time || 'Consultar','s-time'));
+          if (screening.free === true) link.append(element('span','Gratis','language'));
+          if (screening.vose) link.append(element('span','VOSE','language'));
+          link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
+          box.append(link);
+        }
+        table.append(box);
       }
-      block.append(row);
     }
+    const scroller = element('div','','hour-scroll'); scroller.append(table); block.append(scroller);
     dialog.append(block);
   }
   document.body.classList.add('dialog-open');
@@ -118,7 +124,8 @@ function filmTile(film) {
   const cines = film.venueNames.length, time = nextTime(film);
   tile.setAttribute('aria-label',`${film.title}: ${plural(cines,'cine','cines')}${time ? `, desde las ${time}` : ''}. Ver horarios`);
   const cut = film.title.indexOf(': '), title = element('span','','tile-title');
-  title.append(element('b', cut > 0 ? film.title.slice(0,cut) : film.title, 't-main'));
+  const main = element('b', cut > 0 ? film.title.slice(0,cut) : film.title, 't-main'), yearLabel = yearText(film); if (yearLabel) main.append(element('span',` ${yearLabel}`,'t-year'));
+  title.append(main);
   if (cut > 0) title.append(element('i', film.title.slice(cut + 2), 't-sub'));
   tile.append(buildPoster(film,'tile-poster'), title);
   tile.onclick = () => openFilm(film);

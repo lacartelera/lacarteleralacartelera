@@ -5,8 +5,8 @@ import { baseTitle } from './names.js';
 import type { Session } from './listings.ts';
 
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const CACHE_V = 2;   // v2: emparejado estricto; las entradas anteriores pudieron ser carteles equivocados
-type Hit = { id: number; v: number; name?: string; poster?: string; trailer?: string; at: number };
+const CACHE_V = 3;   // v3: guarda el año; v2: emparejado estricto (las anteriores pudieron ser carteles equivocados)
+type Hit = { id: number; v: number; name?: string; year?: number; poster?: string; trailer?: string; at: number };
 type Entry = Hit | { miss: number };
 
 const words = (v: string) => new Set(norm(v).split(' ').filter(w => w.length > 3));
@@ -42,7 +42,7 @@ async function lookup(rawTitle: string, year?: number): Promise<Hit | null> {
   if (c.year) params.primary_release_year = String(c.year);
   const movie = pickMovie((await api('/search/movie', params)).results || [], c.title, c.year);
   if (!movie) return null;
-  return { id: movie.id, v: CACHE_V, name: movie.title, poster: movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : undefined, trailer: await trailerOf(movie.id), at: Date.now() };
+  return { id: movie.id, v: CACHE_V, name: movie.title, year: Number(String(movie.release_date || '').slice(0, 4)) || undefined, poster: movie.poster_path ? `https://image.tmdb.org/t/p/w780${movie.poster_path}` : undefined, trailer: await trailerOf(movie.id), at: Date.now() };
 }
 
 export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 120000) {
@@ -68,7 +68,7 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
     if (!e || !('id' in e)) return s;
     const rest = [s.poster, ...(s.posters || [])].filter((u): u is string => Boolean(u));
     const posters = [...new Set([e.poster, ...rest].filter((u): u is string => Boolean(u)))];
-    return { ...s, poster: posters[0], posters, trailer: e.trailer, filmId: `tmdb-${e.id}`, officialTitle: e.name };
+    return { ...s, poster: posters[0], posters, trailer: e.trailer, filmId: `tmdb-${e.id}`, officialTitle: e.name, year: e.year ?? s.year };
   });
   const hits = titles.filter(t => 'id' in (cache[t] || {}));
   console.log(`TMDB: ${hits.length}/${titles.length} películas encontradas, ${hits.filter(t => (cache[t] as Hit).trailer).length} con tráiler en español.`);

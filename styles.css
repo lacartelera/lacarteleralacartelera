@@ -180,3 +180,26 @@ html .film-dialog .session-link{flex-direction:column;align-items:flex-start;gap
 html .film-dialog .s-top{display:flex;align-items:baseline;gap:6px}
 html .film-dialog .s-time{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
 html .film-dialog .s-venue{font-size:12px;font-weight:400;opacity:.7}
+
+/* ---- v10: carteles redondeados en blanco y negro (color y zoom al pasar el ratón); horarios en tabla cine × hora ---- */
+.film-grid{grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:46px 28px}
+.tile-poster,.tile-poster.no-image{border-radius:16px;box-shadow:0 2px 10px #0000001f;transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.tile-poster::after{display:none}
+.tile-poster img{filter:grayscale(1) contrast(1.06) brightness(.98);opacity:1;transition:filter .3s}
+.film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{transform:scale(1.09);box-shadow:0 16px 36px #00000052}
+.film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:none}
+.t-year{font-weight:400;color:var(--sub);white-space:nowrap}
+.dialog-head h3 .t-year{font-size:.62em;letter-spacing:0}
+html .film-dialog{width:min(780px,calc(100vw - 24px))}
+.hour-scroll{overflow-x:auto;margin-top:8px;padding-bottom:4px}
+html .film-dialog{--bg:#fff}
+html[data-theme="dark"] .film-dialog{--bg:#1b1f24}
+.hour-table{display:grid;grid-template-columns:128px repeat(var(--cols,1),minmax(98px,1fr));min-width:calc(128px + var(--cols,1) * 98px);align-items:start}
+.hour-table>*{padding:10px 6px;border-top:1px solid var(--line-soft,#8882)}
+.hour-table>.ht-hour,.hour-table>.ht-corner{border-top:0}
+.ht-hour{font-size:13px;font-weight:650;color:var(--sub);text-align:center;font-variant-numeric:tabular-nums}
+.ht-venue{position:sticky;left:0;z-index:1;background:var(--bg,#fff);padding:19px 10px 10px 0!important;font-size:14px;font-weight:600;line-height:1.25;color:var(--title);overflow-wrap:anywhere}
+.ht-cell{display:flex;flex-direction:column;align-items:center;gap:6px}
+html .film-dialog .ht-cell .session-link{flex-direction:row;justify-content:center;gap:4px;min-height:0;padding:6px 10px;border-radius:12px}
+html .film-dialog .ht-cell .s-time{font-size:16px}
+@media(max-width:520px){.hour-table{grid-template-columns:100px repeat(var(--cols,1),minmax(98px,1fr));min-width:calc(100px + var(--cols,1) * 98px)}.ht-venue{font-size:13px}}
