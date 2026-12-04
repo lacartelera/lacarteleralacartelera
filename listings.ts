@@ -43,6 +43,12 @@ export function parseBabel(html: string, today: string): Session[] {
   });
   return sessions;
 }
+// Año de producción en la ficha de la Filmoteca: "· 1957 ·" o, si el formato cambia, el primer año plausible del texto.
+export function filmotecaYear(text: string, today: string) {
+  const max = Number(today.slice(0,4)) + 1;
+  const ok = (y?: string) => { const n = Number(y); return n >= 1890 && n <= max ? n : undefined; };
+  return ok(text.match(/[·|,;(–-]\s*((?:18|19|20)\d{2})\s*(?=[·|,;)–.-]|$)/)?.[1]) || ok(text.match(/(?<![a-zñ]\s)(?<![\/\d:.-])\b((?:18|19|20)\d{2})\b(?![\/:.]\d)/)?.[1]);
+}
 export function parseFilmoteca(html: string, today: string): Session[] {
   const $ = load(html), sessions: Session[] = [], months = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   $('.actividad').each((i, el) => {
@@ -57,7 +63,7 @@ export function parseFilmoteca(html: string, today: string): Session[] {
     const date = explicit?.[1] || `${year}-${String(month + 1).padStart(2,'0')}-${day}`;
     const title = displayName(node.find('h2').text()), time = node.find('.hora').text().match(/\d{1,2}:\d{2}/)?.[0]?.padStart(5,'0');
     const cycle = displayName(node.find('.extra-ciclo').text()), details = node.find('.textos-peli p').text().trim();
-    if (title && time && month >= 0) sessions.push({ id: `filmoteca-${i}`, title, venue: 'Filmoteca de València (Rialto)', date, time, vose: /VOS(?:E|\s+CASTELLANO)/i.test(details), cycle, festival: /mostra|festival/i.test(cycle), details, url, poster: node.find('.foto-peli img').attr('src') || '', rerelease: isRerelease(`${title} ${cycle}`, Number(details.match(/·\s*((?:18|19|20)\d{2})\s*·/)?.[1]), today) });
+    if (title && time && month >= 0) sessions.push({ id: `filmoteca-${i}`, title, venue: 'Filmoteca de València (Rialto)', date, time, vose: /VOS(?:E|\s+CASTELLANO)/i.test(details), cycle, festival: /mostra|festival/i.test(cycle), details, url, poster: node.find('.foto-peli img').attr('src') || '', year: filmotecaYear(`${node.find('.textos-peli').text()} ${node.find('.ficha, .datos, .extra').text()}`, today), rerelease: isRerelease(`${title} ${cycle}`, Number(details.match(/·\s*((?:18|19|20)\d{2})\s*·/)?.[1]), today) });
   });
   return sessions;
 }
