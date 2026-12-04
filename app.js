@@ -37,13 +37,16 @@ function render() {
     }
   }
   const sessions = data.sessions.filter(s => matches(s,state,data.today));
-  const groups = groupFilms(sessions);
+  const merged = state.period !== 'today' && !state.day;
+  const groups = groupFilms(sessions, merged);
   $('#count').textContent = `${new Set(sessions.map(s=>s.title)).size} películas · ${sessions.length} sesiones${state.cycle ? ` · ${state.cycle}` : ''}`;
   const list = $('#listings'); list.replaceChildren();
   if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',(()=>{const src=data.sources.find(s=>s.name===state.venue);return state.venue && src && !src.available ? `No hemos podido leer la web de esta sala${src.error?` (${src.error})`:''}. Consulta su cartelera oficial.` : state.venue && !src ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.';})())); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
   let currentDate, grid;
   for (const session of groups) {
-    if (session.date !== currentDate) {
+    if (merged) {
+      if (!grid) { const daySection=element('section','','day-group'); grid=element('div','','session-grid'); daySection.append(grid); list.append(daySection); }
+    } else if (session.date !== currentDate) {
       currentDate = session.date;
       const daySection=element('section','','day-group');
       if(state.period!=='today') daySection.append(element('h3',new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Madrid'}).format(new Date(`${session.date}T12:00:00Z`)),'date-heading'));
@@ -51,26 +54,34 @@ function render() {
     }
     const card = element('article','','card session');
     const info = element('div','','movie-info'), title = element('h3',session.title);
-    const multi = session.venues.length > 1, open = state.venue || session.venues.length === 1;
+    const multi = session.venueNames.length > 1, manyDays = session.days.length > 1;
+    const open = Boolean(state.venue) || (!multi && !manyDays);
     const summary = element('button','','film-toggle'); summary.type='button';
-    summary.append(title, element('p', multi ? `${session.venues.length} cines · ${session.sessions.length} sesiones` : session.venues[0].venue, 'venue-name'));
+    const parts = [];
+    if (multi) parts.push(`${session.venueNames.length} cines`); else parts.push(session.venueNames[0]);
+    if (manyDays) parts.push(`${session.days.length} días`);
+    parts.push(`${session.sessions.length} ${session.sessions.length === 1 ? 'sesión' : 'sesiones'}`);
+    summary.append(title, element('p', multi || manyDays ? parts.join(' · ') : session.venueNames[0], 'venue-name'));
     const cycleLabel=session.cycles.join(' · ');if(cycleLabel) summary.append(element('p',cycleLabel,'cycle-name'));
     info.append(summary);
     const detail = element('div','','venue-list'); detail.hidden = !open;
-    summary.setAttribute('aria-expanded', String(Boolean(open)));
+    summary.setAttribute('aria-expanded', String(open));
     summary.onclick = () => { detail.hidden = !detail.hidden; summary.setAttribute('aria-expanded', String(!detail.hidden)); card.classList.toggle('open', !detail.hidden); };
-    for(const group of session.venues) {
-      const row = element('div','','venue-row');
-      if(multi || !open) row.append(element('p',group.venue,'venue-name'));
-      const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title} en ${group.venue}`);
-      for(const screening of group.screenings) {
-        const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
-        if(screening.free === true) link.append(element('span','Gratis','language'));
-        if(screening.vose) link.append(element('span','VOSE','language'));
-        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
-        times.append(link);
+    for(const day of session.days) {
+      if (manyDays) detail.append(element('p', new Intl.DateTimeFormat('es-ES',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/Madrid'}).format(new Date(`${day.date}T12:00:00Z`)), 'day-label'));
+      for(const group of day.venues) {
+        const row = element('div','','venue-row');
+        if(multi || manyDays) row.append(element('p',group.venue,'venue-name'));
+        const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title} en ${group.venue}`);
+        for(const screening of group.screenings) {
+          const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
+          if(screening.free === true) link.append(element('span','Gratis','language'));
+          if(screening.vose) link.append(element('span','VOSE','language'));
+          link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
+          times.append(link);
+        }
+        row.append(times); detail.append(row);
       }
-      row.append(times); detail.append(row);
     }
     info.append(detail);
     const posterBox=element('div','','poster-box');
@@ -84,7 +95,7 @@ image.height=162;
 image.loading='lazy';
 image.decoding='async';
 
-const sources=posterSources({venue:session.venues[0].venue,poster:session.poster,posters:session.posters}) || [];
+const sources=posterSources({venue:session.venueNames[0],poster:session.poster,posters:session.posters}) || [];
 
 if(!sources.length){
   fallback.hidden=false;
