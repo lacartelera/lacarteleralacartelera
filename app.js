@@ -3,7 +3,7 @@ import { addDays, matches } from './lib/filters.js';
 import { venues } from './lib/venues.js';
 import { isValenciaSession } from './lib/geography.js';
 import { cycleGroups, groupFilms } from './lib/presentation.js';
-import { unifyTitles } from './lib/names.js';
+import { unifyTitles, mergeSamePoster } from './lib/names.js';
 import { isFilmContent } from './lib/content.js';
 window.__lc = 1;
 const $ = selector => document.querySelector(selector);
@@ -86,18 +86,26 @@ function openFilm(film) {
     const label = element('h4',longDate(day.date),'day-label'), rel = day.date === data.today ? 'Hoy' : day.date === addDays(data.today,1) ? 'Mañana' : '';
     if (rel) label.append(element('small',rel,'day-rel'));
     block.append(label);
-    for (const group of day.venues) {
-      const row = element('div','','venue-row');
-      row.append(element('p',group.venue,'venue-name'));
-      const times = element('div','','session-times'); times.setAttribute('aria-label',`Horarios de ${film.title} en ${group.venue}`);
-      for (const screening of group.screenings) {
-        const link = element('a',screening.time || 'Consultar','session-link'); safeLink(link,screening.url); link.removeAttribute('target');
-        if (screening.free === true) link.append(element('span','Gratis','language'));
-        if (screening.vose) link.append(element('span','VOSE','language'));
+    // Filas por hora de inicio (16 h, 18 h, 19 h…): de un vistazo se ve qué sesiones hay a cada hora y en qué cine.
+    const slots = new Map();
+    for (const group of day.venues) for (const screening of group.screenings) {
+      const hour = /^\d{1,2}:/.test(screening.time || '') ? String(parseInt(screening.time, 10)) : '';
+      if (!slots.has(hour)) slots.set(hour, []);
+      slots.get(hour).push(screening);
+    }
+    for (const hour of [...slots.keys()].sort((a, b) => (a === '') - (b === '') || a - b)) {
+      const row = element('div','','hour-row'), items = element('div','','hour-items');
+      row.append(element('span', hour ? `${hour} h` : 'Sin hora','hour-label'), items);
+      for (const screening of slots.get(hour).sort((a, b) => a.time.localeCompare(b.time) || a.venue.localeCompare(b.venue,'es'))) {
+        const link = element('a','','session-link'), top = element('span','','s-top'); safeLink(link,screening.url); link.removeAttribute('target');
+        top.append(element('b',screening.time || 'Consultar','s-time'));
+        if (screening.free === true) top.append(element('span','Gratis','language'));
+        if (screening.vose) top.append(element('span','VOSE','language'));
+        link.append(top, element('span',screening.venue,'s-venue'));
         link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
-        times.append(link);
+        items.append(link);
       }
-      row.append(times); block.append(row);
+      block.append(row);
     }
     dialog.append(block);
   }
@@ -173,7 +181,7 @@ async function fetchListings() {
     data.today = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     // Las sesiones de Yelmo guardadas antes del cambio apuntan a un dominio que ya no existe.
     data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s) && isFilmContent(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
-    data.sessions = unifyTitles(data.sessions);
+    data.sessions = mergeSamePoster(unifyTitles(data.sessions));
     const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
     $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}`;

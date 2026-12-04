@@ -5,15 +5,20 @@ import { baseTitle } from './names.js';
 import type { Session } from './listings.ts';
 
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const NOT_A_FILM = /exposici[oó]n|taller|concierto|teatro|[oó]pera|ballet|visita|charla|conferencia|espect[aá]culo/i;
-type Hit = { id: number; poster?: string; trailer?: string; at: number };
+const CACHE_V = 2;   // v2: emparejado estricto; las entradas anteriores pudieron ser carteles equivocados
+type Hit = { id: number; v: number; name?: string; poster?: string; trailer?: string; at: number };
 type Entry = Hit | { miss: number };
 
-export function pickMovie(results: any[], title: string, year: number | undefined, rawTitle: string, thisYear = new Date().getUTCFullYear()) {
-  const want = norm(title), yr = (m: any) => Number(String(m.release_date || '').slice(0, 4)) || 0;
-  const same = (m: any) => [m.title, m.original_title].filter(Boolean).map(norm).includes(want);
-  if (year) return results.find(m => yr(m) === year && same(m)) || results.find(m => yr(m) === year) || null;
-  return results.find(same) || results.find(m => yr(m) >= thisYear - 1 && yr(m) <= thisYear + 1 && !NOT_A_FILM.test(rawTitle)) || null;
+const words = (v: string) => new Set(norm(v).split(' ').filter(w => w.length > 3));
+// Emparejado estricto: un cartel equivocado es peor que ninguno. Sin año, el título debe coincidir exactamente;
+// con año, basta compartir alguna palabra significativa.
+export function pickMovie(results: any[], title: string, year: number | undefined) {
+  const want = norm(title), mine = words(title), yr = (m: any) => Number(String(m.release_date || '').slice(0, 4)) || 0;
+  const names = (m: any) => [m.title, m.original_title].filter(Boolean) as string[];
+  const same = (m: any) => names(m).map(norm).includes(want);
+  const related = (m: any) => names(m).some(n => [...words(n)].some(w => mine.has(w)));
+  if (year) return results.find(m => yr(m) === year && same(m)) || results.find(m => yr(m) === year && related(m)) || null;
+  return results.find(same) || null;
 }
 // Solo vídeos de YouTube con idioma "es": tráiler oficial primero, teaser como último recurso.
 export function pickTrailer(videos: any[]) {
@@ -35,13 +40,13 @@ async function lookup(rawTitle: string, year?: number): Promise<Hit | null> {
   const c = posterCandidates(baseTitle(rawTitle), year);
   const params: Record<string, string> = { query: c.title, language: 'es-ES', include_adult: 'false' };
   if (c.year) params.primary_release_year = String(c.year);
-  const movie = pickMovie((await api('/search/movie', params)).results || [], c.title, c.year, rawTitle);
+  const movie = pickMovie((await api('/search/movie', params)).results || [], c.title, c.year);
   if (!movie) return null;
-  return { id: movie.id, poster: movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : undefined, trailer: await trailerOf(movie.id), at: Date.now() };
+  return { id: movie.id, v: CACHE_V, name: movie.title, poster: movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : undefined, trailer: await trailerOf(movie.id), at: Date.now() };
 }
 
 export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 120000) {
-  const cache: Record<string, Entry> = { ...(previous?.tmdbCache || {}) };
+  const cache: Record<string, Entry> = Object.fromEntries(Object.entries(previous?.tmdbCache || {}).filter(([, e]: any) => 'miss' in e || e.v === CACHE_V)) as Record<string, Entry>;
   if (!process.env.TMDB_API_KEY) { console.log('TMDB: sin TMDB_API_KEY; no se añaden tráilers.'); return { sessions, cache }; }
   const byTitle = new Map<string, Session[]>();
   for (const s of sessions) { if (!byTitle.has(s.title)) byTitle.set(s.title, []); byTitle.get(s.title)!.push(s); }
@@ -63,7 +68,7 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
     if (!e || !('id' in e)) return s;
     const rest = [s.poster, ...(s.posters || [])].filter((u): u is string => Boolean(u));
     const posters = [...new Set([e.poster, ...rest].filter((u): u is string => Boolean(u)))];
-    return { ...s, poster: posters[0], posters, trailer: e.trailer, filmId: `tmdb-${e.id}` };
+    return { ...s, poster: posters[0], posters, trailer: e.trailer, filmId: `tmdb-${e.id}`, officialTitle: e.name };
   });
   const hits = titles.filter(t => 'id' in (cache[t] || {}));
   console.log(`TMDB: ${hits.length}/${titles.length} películas encontradas, ${hits.filter(t => (cache[t] as Hit).trailer).length} con tráiler en español.`);

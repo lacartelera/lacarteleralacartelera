@@ -15,7 +15,7 @@ test('sagas coherentes', () => {
   assert.deepEqual(unifyTitles([{title:'Dune'}]).map(s=>s.title), ['Dune']);
 });
 test('tmdb: elección de película y tráiler', () => {
-  assert.equal(pickMovie([{id:1,title:'Dune',release_date:'2021-10-01'}],'Dune',undefined,'Dune').id, 1);
+  assert.equal(pickMovie([{id:1,title:'Dune',release_date:'2021-10-01'}],'Dune',undefined).id, 1);
   assert.equal(pickTrailer([{site:'YouTube',key:'en1',iso_639_1:'en',type:'Trailer'},{site:'YouTube',key:'es1',iso_639_1:'es',type:'Trailer',official:true}]), 'es1');
   assert.equal(pickTrailer([{site:'YouTube',key:'en1',iso_639_1:'en',type:'Trailer'}]), undefined);
 });
@@ -26,4 +26,15 @@ test('títulos: V.o.S. y subtítulo repetido', () => {
   assert.equal(cleanTitle('Spider-Man: Brand New Day').title, 'Spider-Man: Brand New Day');
   assert.equal(cleanTitle('Alien VOSE').title, 'Alien');
   assert.equal(cleanTitle('Los Vengadores').vose, false);
+});
+import { mergeSamePoster } from '../lib/names.js';
+test('misma película con dos títulos se fusiona; películas distintas con el mismo cartel no', () => {
+  const P = 'https://x/p.jpg';
+  const out = mergeSamePoster([{title:'Cine Club: Viridiana',poster:P},{title:'Viridiana',poster:P},{title:'Viridiana',poster:P}]).map(s=>s.title);
+  assert.deepEqual(out, ['Viridiana','Viridiana','Viridiana']);
+  const wrong = mergeSamePoster([{title:'I Want Your Sex',poster:P},{title:'Ratones al Ataque',poster:P}]).map(s=>s.title);
+  assert.deepEqual(wrong, ['I Want Your Sex','Ratones al Ataque']);
+});
+test('tmdb: no acepta un estreno cualquiera si el título no coincide', () => {
+  assert.equal(pickMovie([{id:9,title:'I Want Your Sex',release_date:'2026-01-01'}],'Ratones al Ataque',undefined), null);
 });
