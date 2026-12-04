@@ -63,7 +63,7 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
     if (!e || !('id' in e)) return s;
     const rest = [s.poster, ...(s.posters || [])].filter((u): u is string => Boolean(u));
     const posters = [...new Set([e.poster, ...rest].filter((u): u is string => Boolean(u)))];
-    return { ...s, poster: posters[0], posters, trailer: e.trailer };
+    return { ...s, poster: posters[0], posters, trailer: e.trailer, filmId: `tmdb-${e.id}` };
   });
   const hits = titles.filter(t => 'id' in (cache[t] || {}));
   console.log(`TMDB: ${hits.length}/${titles.length} películas encontradas, ${hits.filter(t => (cache[t] as Hit).trailer).length} con tráiler en español.`);

@@ -83,7 +83,9 @@ function openFilm(film) {
   dialog.append(close, head);
   for (const day of film.days) {
     const block = element('section','','dialog-day');
-    block.append(element('h4',longDate(day.date),'day-label'));
+    const label = element('h4',longDate(day.date),'day-label'), rel = day.date === data.today ? 'Hoy' : day.date === addDays(data.today,1) ? 'Mañana' : '';
+    if (rel) label.append(element('small',rel,'day-rel'));
+    block.append(label);
     for (const group of day.venues) {
       const row = element('div','','venue-row');
       row.append(element('p',group.venue,'venue-name'));

@@ -139,3 +139,28 @@ html[data-theme="dark"]{--veil:rgba(21,24,28,.34);--title:#f4f5f7;--sub:#8b929b}
 .trailer-link{display:inline-block;margin-top:10px;font-size:13px;color:var(--sub)}
 .trailer-link:hover{color:var(--title)}
 .film-tile,html[data-theme="dark"] .film-tile,html[data-theme="dark"] .film-tile:hover,html[data-theme="dark"] .film-tile:active{background:transparent;border:0;padding:0;border-radius:0}
+
+/* ---- v8: hover con zoom, velo más ligero y ficha legible ---- */
+:root{--veil:rgba(255,255,255,.14)}
+html[data-theme="dark"]{--veil:rgba(21,24,28,.14)}
+.film-tile{position:relative}
+.film-tile:hover,.film-tile:focus-visible{z-index:3}
+.tile-poster,.tile-poster.no-image{transition:transform .28s cubic-bezier(.2,.7,.2,1)}
+.tile-poster img{filter:saturate(.85) brightness(.97);transition:filter .28s}
+.film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{transform:scale(1.06);box-shadow:none}
+.film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:brightness(1.07) saturate(1.05)}
+.film-dialog{width:min(600px,calc(100vw - 24px));padding:26px 26px 22px}
+html .film-dialog .trailer-link{display:inline-block;margin:6px 0 0;font-size:13px;text-decoration:none;color:var(--sub)}
+html .film-dialog .trailer-link:hover{color:var(--title);text-decoration:underline}
+html .film-dialog .dialog-day{margin-top:28px}
+html .film-dialog .dialog-day .day-label{display:flex;align-items:center;gap:10px;margin:0 0 4px;padding:0 0 10px;border-bottom:1px solid var(--line,#8884);font-size:18px;font-weight:650;letter-spacing:-.015em;color:var(--title)}
+html .film-dialog .day-rel{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--title);color:var(--bg,#15181C)}
+html .film-dialog .dialog-day .venue-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 18px;padding:12px 0;margin:0}
+html .film-dialog .dialog-day .venue-row+.venue-row{border-top:1px solid var(--line-soft,#8882)}
+html .film-dialog .dialog-day .venue-name{margin:0;font-size:14px;font-weight:500;color:var(--sub)}
+html .film-dialog .dialog-day .session-times{padding:0;margin:0;justify-content:flex-end;gap:8px}
+html .film-dialog .session-link{min-height:38px;padding:6px 13px;font-size:16px;font-weight:650}
+html .film-dialog .session-link .language{font-size:10px;font-weight:600;opacity:.65;letter-spacing:.03em}
+@media(max-width:520px){html .film-dialog .dialog-day .venue-row{grid-template-columns:1fr;gap:8px}html .film-dialog .dialog-day .session-times{justify-content:flex-start}}
+:root{--bg:#fff;--line:#e5e5e5;--line-soft:#eee}
+html[data-theme="dark"]{--bg:#15181C;--line:#323a43;--line-soft:#262c33}

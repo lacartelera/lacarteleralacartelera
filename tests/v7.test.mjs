@@ -19,3 +19,11 @@ test('tmdb: elección de película y tráiler', () => {
   assert.equal(pickTrailer([{site:'YouTube',key:'en1',iso_639_1:'en',type:'Trailer'},{site:'YouTube',key:'es1',iso_639_1:'es',type:'Trailer',official:true}]), 'es1');
   assert.equal(pickTrailer([{site:'YouTube',key:'en1',iso_639_1:'en',type:'Trailer'}]), undefined);
 });
+import { cleanTitle } from '../lib/names.js';
+test('títulos: V.o.S. y subtítulo repetido', () => {
+  assert.deepEqual(cleanTitle('Rebuilding (V.o.S.)'), { title: 'Rebuilding', vose: true });
+  assert.equal(cleanTitle('Spider-Man: Brand New: Brand New Day').title, 'Spider-Man: Brand New Day');
+  assert.equal(cleanTitle('Spider-Man: Brand New Day').title, 'Spider-Man: Brand New Day');
+  assert.equal(cleanTitle('Alien VOSE').title, 'Alien');
+  assert.equal(cleanTitle('Los Vengadores').vose, false);
+});
