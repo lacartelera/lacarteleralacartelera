@@ -1,0 +1,235 @@
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..f06235c
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,2 @@
++node_modules
++dist
+diff --git a/app.js b/app.js
+index 4491ccb..42e769d 100644
+--- a/app.js
++++ b/app.js
+@@ -2,7 +2,7 @@ import { framePoster, posterSources } from './lib/posters.js';
+ import { addDays, matches } from './lib/filters.js';
+ import { venues } from './lib/venues.js';
+ import { isValenciaSession } from './lib/geography.js';
+-import { cycleGroups, groupScreenings } from './lib/presentation.js';
++import { cycleGroups, groupFilms } from './lib/presentation.js';
+ const $ = selector => document.querySelector(selector);
+ const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '' };
+ let data;
+@@ -37,7 +37,7 @@ function render() {
+     }
+   }
+   const sessions = data.sessions.filter(s => matches(s,state,data.today));
+-  const groups = groupScreenings(sessions);
++  const groups = groupFilms(sessions);
+   $('#count').textContent = `${new Set(sessions.map(s=>s.title)).size} películas · ${sessions.length} sesiones${state.cycle ? ` · ${state.cycle}` : ''}`;
+   const list = $('#listings'); list.replaceChildren();
+   if (!sessions.length) { const empty = element('div', '', 'empty'); empty.append(element('h3','No hay sesiones publicadas con estos filtros.'),element('p',(()=>{const src=data.sources.find(s=>s.name===state.venue);return state.venue && src && !src.available ? `No hemos podido leer la web de esta sala${src.error?` (${src.error})`:''}. Consulta su cartelera oficial.` : state.venue && !src ? 'Los horarios de esta sala todavía no están integrados. Consulta su cartelera oficial.' : 'Prueba otro día o limpia los filtros. Las salas pueden publicar su programación más adelante.';})())); if(state.venue) { const venue=venues.find(v=>v.name===state.venue) || {url:data.sources.find(s=>s.name===state.venue)?.url}; const link=element('a','Consultar cartelera oficial ↗');safeLink(link,venue.url);empty.append(link); } list.append(empty); }
+@@ -51,17 +51,28 @@ function render() {
+     }
+     const card = element('article','','card session');
+     const info = element('div','','movie-info'), title = element('h3',session.title);
+-    info.append(title,element('p',session.venue,'venue-name'));
+-    const cycleLabel=cycleGroups(session).join(' · ');if(cycleLabel) info.append(element('p',cycleLabel,'cycle-name'));
+-    const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title}`);
+-    for(const screening of session.screenings) {
+-      const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
+-      if(screening.free === true) link.append(element('span','Gratis','language'));
+-      if(screening.vose) link.append(element('span','VOSE','language'));
+-      link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
+-      times.append(link);
++    const multi = session.venues.length > 1, open = state.venue || session.venues.length === 1;
++    const summary = element('button','','film-toggle'); summary.type='button';
++    summary.append(title, element('p', multi ? `${session.venues.length} cines · ${session.sessions.length} sesiones` : session.venues[0].venue, 'venue-name'));
++    const cycleLabel=session.cycles.join(' · ');if(cycleLabel) summary.append(element('p',cycleLabel,'cycle-name'));
++    info.append(summary);
++    const detail = element('div','','venue-list'); detail.hidden = !open;
++    summary.setAttribute('aria-expanded', String(Boolean(open)));
++    summary.onclick = () => { detail.hidden = !detail.hidden; summary.setAttribute('aria-expanded', String(!detail.hidden)); card.classList.toggle('open', !detail.hidden); };
++    for(const group of session.venues) {
++      const row = element('div','','venue-row');
++      if(multi || !open) row.append(element('p',group.venue,'venue-name'));
++      const times=element('div','','session-times');times.setAttribute('aria-label',`Horarios de ${session.title} en ${group.venue}`);
++      for(const screening of group.screenings) {
++        const link=element('a',screening.time || 'Consultar','session-link');safeLink(link,screening.url);link.removeAttribute('target');
++        if(screening.free === true) link.append(element('span','Gratis','language'));
++        if(screening.vose) link.append(element('span','VOSE','language'));
++        link.setAttribute('aria-label',`Ver sesión de ${screening.title}, ${screening.venue}, ${dateLabel(screening.date)}, ${screening.time || 'consultar hora'}${screening.vose ? ', VOSE' : ''}`);
++        times.append(link);
++      }
++      row.append(times); detail.append(row);
+     }
+-    info.append(times);
++    info.append(detail);
+     const posterBox=element('div','','poster-box');
+ const fallback=element('span','Sin imagen','poster-fallback');
+ fallback.hidden=true;
+@@ -73,7 +84,7 @@ image.height=162;
+ image.loading='lazy';
+ image.decoding='async';
+ 
+-const sources=posterSources(session) || [];
++const sources=posterSources({venue:session.venues[0].venue,poster:session.poster,posters:session.posters}) || [];
+ 
+ if(!sources.length){
+   fallback.hidden=false;
+diff --git a/lib/collect.ts b/lib/collect.ts
+index 1393504..3fe18cd 100644
+--- a/lib/collect.ts
++++ b/lib/collect.ts
+@@ -5,6 +5,7 @@ import { cinestudioUrl, collectOcine, collectOcineCalendar, collectReserva, coll
+ import { culturalSources, collectCultural, parseStructured, readPage } from './cultural.ts';
+ import { parsePosterCatalog, unifyPosters } from './poster-catalog.ts';
+ import { madridDate, mergeSessions, parseBabel, parseFilmoteca, parseLys, parseLysCartelera } from './listings.ts';
++import { fillMissingPosters } from './letterboxd-build.ts';
+ import type { Session } from './listings.ts';
+ 
+ type Collection = { sessions: Session[]; partial?: boolean };
+@@ -75,5 +76,6 @@ export async function getListings(previous: any = null) {
+   const sessions = mergeSessions(unifyPosters(results.flatMap(r => r.sessions.map(s => ({ ...s, sourceName: r.source.name }))), results.flatMap(r => r.posters)))
+     .filter(s => s.date >= today && isValenciaSession(s))
+     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+-  return { today, fetchedAt: new Date().toISOString(), sessions, sources: results.map(r => r.source) };
++  const filled = await fillMissingPosters(sessions, previous);
++  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, letterboxd: filled.cache, sources: results.map(r => r.source) };
+ }
+diff --git a/lib/commercial.ts b/lib/commercial.ts
+index 8b08354..fec2fb6 100644
+--- a/lib/commercial.ts
++++ b/lib/commercial.ts
+@@ -73,7 +73,7 @@ export function parseYelmo(payload:any):Session[]{
+   return sessions;
+ }
+ export async function collectYelmo(){
+-  const response=await fetch('https://yelmocines.es/now-playing.aspx/GetNowPlaying',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:'{"cityKey": "valencia"}',signal:AbortSignal.timeout(12000)});
++  const response=await fetch('https://yelmocines.es/now-playing.aspx/GetNowPlaying',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8','Accept':'application/json, text/javascript, */*; q=0.01','User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36','Accept-Language':'es-ES,es;q=0.9','Origin':'https://yelmocines.es','Referer':'https://yelmocines.es/cartelera/valencia/mercado-de-campanar','X-Requested-With':'XMLHttpRequest'},body:'{"cityKey": "valencia"}',signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw new Error(`HTTP ${response.status}`);
+   return parseYelmo(await response.json());
+ }
+diff --git a/lib/cultural.ts b/lib/cultural.ts
+index da01d5f..219b1fe 100644
+--- a/lib/cultural.ts
++++ b/lib/cultural.ts
+@@ -13,10 +13,24 @@ export const culturalSources = [
+   { name:'Nits de Cinema · La Nau', url:'https://www.uv.es/uvweb/cultura/ca/activitats-convocatories/arees-programacio/cinema/nits-cinema-claustre-1285887666902.html', kind:'uv', coverage:'Cine de verano; solo proyecciones vigentes con fecha confirmada.' },
+   { name:'Filmoteca d’Estiu', url:'https://ivc.gva.es/es/audiovisuales/la-filmoteca-es/la-filmoteca-destiu', kind:'filmoteca', coverage:'Programación oficial de verano en València, cuando se publica.' },
+ ];
+-export async function readPage(url: string) {
+-  const response=await fetch(url,{signal:AbortSignal.timeout(10000),headers:{'User-Agent':'LaCarteleraValencia/1.0 (agenda cultural)'}});
+-  if(!response.ok) throw new Error(`HTTP ${response.status}`);
+-  return response.text();
++const browserHeaders={
++  'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
++  'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7',
++  'Accept-Language':'es-ES,es;q=0.9,ca;q=0.8,en;q=0.5',
++  'Upgrade-Insecure-Requests':'1',
++};
++export async function readPage(url: string, timeout=10000) {
++  let last='';
++  for(let attempt=0;attempt<2;attempt++){
++    try{
++      const response=await fetch(url,{signal:AbortSignal.timeout(timeout),headers:browserHeaders});
++      if(response.ok) return response.text();
++      last=`HTTP ${response.status}`;
++      if(![403,429,503].includes(response.status)) break;
++    }catch(error){ last=String((error as any)?.cause?.code || (error as any)?.message || 'error'); }
++    await new Promise(r=>setTimeout(r,800));
++  }
++  throw new Error(last);
+ }
+ export function isFree(text: string) {
+   return /entrada\s+(?:libre|gratuita|lliure|gratuïta)|acc[eé]s\s+gratu[iï]t|acceso\s+gratuito/i.test(text);
+diff --git a/lib/letterboxd-build.ts b/lib/letterboxd-build.ts
+new file mode 100644
+index 0000000..3387d7f
+--- /dev/null
++++ b/lib/letterboxd-build.ts
+@@ -0,0 +1,41 @@
++// Rellena en el build los carteles que faltan buscándolos en Letterboxd.
++// Se reutilizan los de la última versión publicada para no repetir peticiones.
++import { posterCandidates, parseLetterboxdPoster, searchFilmSlugs } from './letterboxd.ts';
++import { readPage } from './cultural.ts';
++import type { Session } from './listings.ts';
++
++async function lookup(title: string, director = '', year?: number): Promise<string | null> {
++  const c = posterCandidates(title, year);
++  let blocked = false;
++  const read = async (url: string) => { try { return await readPage(url, 6000); } catch (e: any) { if (/403|429|503/.test(e?.message)) blocked = true; return null; } };
++  for (const slug of c.slugs.slice(0, 3)) {
++    const html = await read(`https://letterboxd.com/film/${encodeURIComponent(slug)}/`);
++    const poster = html && parseLetterboxdPoster(html, c.year, director);
++    if (poster) return poster;
++    if (blocked) return null;
++  }
++  const html = await read(`https://letterboxd.com/search/films/${encodeURIComponent(c.title)}/`);
++  if (html) for (const slug of searchFilmSlugs(html).slice(0, 3)) {
++    const page = await read(`https://letterboxd.com/film/${encodeURIComponent(slug)}/`);
++    const poster = page && parseLetterboxdPoster(page, c.year, director, c.title);
++    if (poster) return poster;
++  }
++  return null;
++}
++
++export async function fillMissingPosters(sessions: Session[], previous: any, budgetMs = 120000) {
++  const cache: Record<string, string | null> = { ...(previous?.letterboxd || {}) };
++  const missing = [...new Set(sessions.filter(s => !s.poster && !s.posters?.length).map(s => s.title))];
++  const deadline = Date.now() + budgetMs;
++  // Solo se reintentan los fallos antiguos (null) si sobra tiempo; los aciertos se conservan siempre.
++  const todo = missing.filter(t => !(t in cache) || cache[t] === null && Math.random() < 0.2);
++  for (let i = 0; i < todo.length && Date.now() < deadline; i += 3) {
++    await Promise.all(todo.slice(i, i + 3).map(async t => {
++      const d = sessions.find(s => s.title === t);
++      try { cache[t] = await lookup(t, d?.director, d?.year); } catch { cache[t] = null; }
++    }));
++  }
++  const out = sessions.map(s => (!s.poster && !s.posters?.length && cache[s.title]) ? { ...s, poster: cache[s.title]!, posters: [cache[s.title]!] } : s);
++  const keep = Object.fromEntries(Object.entries(cache).filter(([t]) => missing.includes(t) || cache[t]));
++  return { sessions: out, cache: keep };
++}
+diff --git a/lib/presentation.js b/lib/presentation.js
+index 54fba51..ee47276 100644
+--- a/lib/presentation.js
++++ b/lib/presentation.js
+@@ -12,3 +12,23 @@ export function groupScreenings(sessions) {
+   }
+   return [...groups.values()].map(group => ({ ...group, cycles:[...new Set(group.screenings.flatMap(cycleGroups))], screenings:group.screenings.sort((a,b)=>a.time.localeCompare(b.time)) }));
+ }
++
++// Una tarjeta por película y día; dentro, cada sala con sus horarios.
++export function groupFilms(sessions) {
++  const films = new Map();
++  for (const session of sessions) {
++    const key = JSON.stringify([session.title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(), session.date]);
++    if (!films.has(key)) films.set(key, { title: session.title, date: session.date, posters: [], venues: new Map(), sessions: [] });
++    const film = films.get(key);
++    film.sessions.push(session);
++    if (session.poster || session.posters) film.posters.push(session);
++    if (!film.venues.has(session.venue)) film.venues.set(session.venue, []);
++    film.venues.get(session.venue).push(session);
++  }
++  return [...films.values()].map(film => ({
++    ...film,
++    poster: film.posters[0]?.poster, posters: [...new Set(film.posters.flatMap(s => [s.poster, ...(s.posters || [])]).filter(Boolean))],
++    cycles: [...new Set(film.sessions.flatMap(cycleGroups))],
++    venues: [...film.venues.entries()].map(([venue, list]) => ({ venue, screenings: list.sort((a, b) => a.time.localeCompare(b.time)) })).sort((a, b) => a.screenings[0].time.localeCompare(b.screenings[0].time)),
++  })).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'es'));
++}
+diff --git a/styles.css b/styles.css
+index 553c558..c51f65b 100644
+--- a/styles.css
++++ b/styles.css
+@@ -11,3 +11,11 @@
+ 
+ .legal{text-align:center;font-size:var(--caption-size);line-height:1.45;color:#777;max-width:900px;padding-top:32px;padding-bottom:32px}.coverage{margin-top:36px;border-top:1px solid #eee;padding-top:20px}.coverage p{font-size:12px;color:#666;line-height:1.6}.coverage a{color:#222}
+ .legal p{margin:0}.legal p+p{margin-top:0}
++
++.film-toggle{all:unset;display:block;cursor:pointer;width:100%}
++.film-toggle:focus-visible{outline:2px solid currentColor;outline-offset:3px}
++.film-toggle::after{content:"Ver cines y horarios ▾";display:block;font-size:.8rem;opacity:.7;margin-top:.35rem}
++.film-toggle[aria-expanded="true"]::after{content:"Ocultar ▴"}
++.venue-list{margin-top:.6rem;display:grid;gap:.6rem}
++.venue-list[hidden]{display:none}
++.venue-row .venue-name{font-weight:600;margin:0 0 .25rem}
