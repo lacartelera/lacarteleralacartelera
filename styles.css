@@ -189,8 +189,8 @@ html .film-dialog .s-venue{font-size:12px;font-weight:400;opacity:.7}
 html[data-theme="dark"] .tile-poster img{filter:grayscale(1) contrast(.75) brightness(.85);opacity:.5}
 .film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{box-shadow:0 16px 36px #00000052}
 .film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:none;opacity:1}
-.t-year{font-weight:400;color:var(--sub);white-space:nowrap}
-.dialog-head h3 .t-year{font-size:.62em;letter-spacing:0}
+.t-year{display:block;font-style:italic;font-weight:400;color:var(--sub)}
+.dialog-head .t-year{font-size:.9em;margin-top:2px}
 html .film-dialog{width:min(780px,calc(100vw - 24px))}
 .hour-scroll{overflow-x:auto;margin-top:8px;padding-bottom:4px}
 html .film-dialog{--bg:#fff}

@@ -57,7 +57,7 @@ export function parseFilmoteca(html: string, today: string): Session[] {
     const date = explicit?.[1] || `${year}-${String(month + 1).padStart(2,'0')}-${day}`;
     const title = displayName(node.find('h2').text()), time = node.find('.hora').text().match(/\d{1,2}:\d{2}/)?.[0]?.padStart(5,'0');
     const cycle = displayName(node.find('.extra-ciclo').text()), details = node.find('.textos-peli p').text().trim();
-    if (title && time && month >= 0) sessions.push({ id: `filmoteca-${i}`, title, venue: 'Filmoteca de València (Rialto)', date, time, vose: /VOS(?:E|\s+CASTELLANO)/i.test(details), cycle, festival: /mostra|festival/i.test(cycle), details, url, poster: node.find('.foto-peli img').attr('src') || '', rerelease: isRerelease(`${title} ${cycle}`, Number(details.match(/·\s*((?:18|19|20)\d{2})\s*·/)?.[1]), today) });
+    if (title && time && month >= 0) sessions.push({ id: `filmoteca-${i}`, title, venue: 'Filmoteca de València (Rialto)', date, time, vose: /VOS(?:E|\s+CASTELLANO)/i.test(details), cycle, festival: /mostra|festival/i.test(cycle), details, url, poster: node.find('.foto-peli img').attr('src') || '', year: Number(details.match(/·\s*((?:18|19|20)\d{2})\s*·/)?.[1]) || undefined, rerelease: isRerelease(`${title} ${cycle}`, Number(details.match(/·\s*((?:18|19|20)\d{2})\s*·/)?.[1]), today) });
   });
   return sessions;
 }

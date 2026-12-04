@@ -5,7 +5,7 @@ import { baseTitle } from './names.js';
 import type { Session } from './listings.ts';
 
 const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const CACHE_V = 3;   // v3: guarda el año; v2: emparejado estricto (las anteriores pudieron ser carteles equivocados)
+const CACHE_V = 4;   // v4: sin título repetido (ambiguo = sin cartel); v3: guarda el año; v2: emparejado estricto (las anteriores pudieron ser carteles equivocados)
 type Hit = { id: number; v: number; name?: string; year?: number; poster?: string; trailer?: string; at: number };
 type Entry = Hit | { miss: number };
 
@@ -18,8 +18,12 @@ export function pickMovie(results: any[], title: string, year: number | undefine
   const same = (m: any) => names(m).map(norm).includes(want);
   const related = (m: any) => names(m).some(n => [...words(n)].some(w => mine.has(w)));
   if (year) return results.find(m => yr(m) === year && same(m)) || results.find(m => yr(m) === year && related(m)) || null;
-  return results.find(same) || null;
+  // Sin año, si hay varias películas con ese mismo título (remakes, homónimas) no se adivina: sin cartel antes que uno equivocado.
+  const exact = results.filter(same);
+  return exact.length === 1 ? exact[0] : null;
 }
+// La Filmoteca publica su propio cartel y año: no se busca en TMDB (ahí se confundían títulos homónimos).
+export const ownsArtwork = (s: Session) => /^filmoteca/i.test(s.venue);
 // Solo vídeos de YouTube con idioma "es": tráiler oficial primero, teaser como último recurso.
 export function pickTrailer(videos: any[]) {
   const rank = (v: any) => (v.type === 'Trailer' ? 0 : 2) + (v.official ? 0 : 1);
@@ -49,7 +53,7 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
   const cache: Record<string, Entry> = Object.fromEntries(Object.entries(previous?.tmdbCache || {}).filter(([, e]: any) => 'miss' in e || e.v === CACHE_V)) as Record<string, Entry>;
   if (!process.env.TMDB_API_KEY) { console.log('TMDB: sin TMDB_API_KEY; no se añaden carteles ni tráilers.'); return { sessions, cache, status: { enabled: false } }; }
   const byTitle = new Map<string, Session[]>();
-  for (const s of sessions) { if (!byTitle.has(s.title)) byTitle.set(s.title, []); byTitle.get(s.title)!.push(s); }
+  for (const s of sessions) { if (ownsArtwork(s)) continue; if (!byTitle.has(s.title)) byTitle.set(s.title, []); byTitle.get(s.title)!.push(s); }
   const titles = [...byTitle.keys()], now = Date.now(), deadline = now + budgetMs, H = 3600 * 1000;
   // Aciertos fijos; fallos cada 6 h; aciertos sin tráiler se reconsultan cada 24 h (los tráilers en español salen tarde).
   const todo = titles.filter(t => { const e = cache[t]; return !e || ('miss' in e ? now - e.miss > 6 * H : !e.trailer && now - e.at > 24 * H); });
@@ -64,7 +68,7 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
     }));
   }
   const out = sessions.map(s => {
-    const e = cache[s.title];
+    const e = ownsArtwork(s) ? undefined : cache[s.title];
     if (!e || !('id' in e)) return s;
     const rest = [s.poster, ...(s.posters || [])].filter((u): u is string => Boolean(u));
     const posters = [...new Set([e.poster, ...rest].filter((u): u is string => Boolean(u)))];

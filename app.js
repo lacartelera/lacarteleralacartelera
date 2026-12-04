@@ -24,7 +24,7 @@ function renderVenueOptions() {
 }
 renderVenueOptions();
 // Año junto al título, salvo que el propio título ya lo lleve entre paréntesis.
-const yearText = film => film.year && !/\((?:[^)]*,\s*)?(?:19|20)\d{2}\)/.test(film.title) ? `(${film.year})` : '';
+const yearText = film => film.year && !/\((?:[^)]*,\s*)?(?:19|20)\d{2}\)/.test(film.title) ? String(film.year) : '';
 const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const longDate = date => cap(new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Madrid'}).format(new Date(`${date}T12:00:00Z`)));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -52,23 +52,6 @@ function buildPoster(film, className) {
   }
   return box;
 }
-function trailerBlock(film) {
-  if (!film.trailer) {
-    const link = element('a','Buscar tráiler en español ↗','trailer-link');
-    safeLink(link,`https://www.youtube.com/results?search_query=${encodeURIComponent(`${film.title} tráiler oficial español`)}`);
-    return link;
-  }
-  const wrap = element('div','','trailer'), play = element('button','','trailer-play'); play.type = 'button'; play.setAttribute('aria-label',`Reproducir tráiler de ${film.title}`);
-  const thumb = element('img'); thumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(film.trailer)}/hqdefault.jpg`; thumb.alt = ''; thumb.loading = 'lazy';
-  play.append(thumb, element('span','▶','trailer-icon'));
-  play.onclick = () => {
-    const frame = document.createElement('iframe');
-    frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(film.trailer)}?autoplay=1&rel=0&hl=es&cc_lang_pref=es`;
-    frame.title = `Tráiler de ${film.title}`; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.allowFullscreen = true;
-    wrap.replaceChildren(frame);
-  };
-  wrap.append(play); return wrap;
-}
 let dialog;
 function openFilm(film) {
   if (!dialog) {
@@ -80,10 +63,9 @@ function openFilm(film) {
   dialog.replaceChildren();
   const close = element('button','×','dialog-close'); close.type = 'button'; close.setAttribute('aria-label','Cerrar'); close.onclick = () => dialog.close();
   const head = element('div','','dialog-head');
-  const heading = element('h3',film.title), yearLabel = yearText(film); if (yearLabel) heading.append(element('span',` ${yearLabel}`,'t-year'));
-  head.append(heading);
+  const heading = element('h3',film.title), yearLabel = yearText(film);
+  head.append(heading); if (yearLabel) head.append(element('i',yearLabel,'t-year'));
   const cycleLabel = film.cycles.join(' · '); if (cycleLabel) head.append(element('p',cycleLabel,'cycle-name'));
-  head.append(trailerBlock(film));
   dialog.append(close, head);
   let maxCols = 0;
   for (const day of film.days) {
@@ -128,9 +110,10 @@ function filmTile(film) {
   const cines = film.venueNames.length, time = nextTime(film);
   tile.setAttribute('aria-label',`${film.title}: ${plural(cines,'cine','cines')}${time ? `, desde las ${time}` : ''}. Ver horarios`);
   const cut = film.title.indexOf(': '), title = element('span','','tile-title');
-  const main = element('b', cut > 0 ? film.title.slice(0,cut) : film.title, 't-main'), yearLabel = yearText(film); if (yearLabel) main.append(element('span',` ${yearLabel}`,'t-year'));
+  const main = element('b', cut > 0 ? film.title.slice(0,cut) : film.title, 't-main'), yearLabel = yearText(film);
   title.append(main);
   if (cut > 0) title.append(element('i', film.title.slice(cut + 2), 't-sub'));
+  if (yearLabel) title.append(element('i', yearLabel, 't-year'));
   tile.append(buildPoster(film,'tile-poster'), title);
   tile.onclick = () => openFilm(film);
   return tile;
@@ -193,7 +176,7 @@ async function fetchListings() {
     // Las sesiones de Yelmo guardadas antes del cambio apuntan a un dominio que ya no existe.
     data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s) && isFilmContent(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
     data.sessions = mergeSamePoster(unifyTitles(data.sessions));
-    const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
+    const failed = data.sources.filter(s => !s.available && !s.cached).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
     const tm = data.tmdb, tmdbNote = !tm ? '' : !tm.enabled ? ' TMDB: sin clave (falta el secreto TMDB_API_KEY).' : tm.error ? ` TMDB: ${tm.error}.` : ` TMDB: ${tm.found} de ${tm.total} películas con cartel.`;
     $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}${tmdbNote}`;
