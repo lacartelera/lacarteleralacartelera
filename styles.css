@@ -212,3 +212,15 @@ html .film-dialog .ht-cell .s-time{font-size:16px}
 html[data-theme="dark"] .tile-title{opacity:.5}
 .film-tile:hover .tile-title,.film-tile:focus-visible .tile-title{opacity:1}
 @media(prefers-reduced-motion:reduce){.film-tile,.tile-poster,.tile-title{transition:none}}
+
+/* v13: carteles (variante A: color suave) + ficha (variante C: píldoras rellenas) */
+.tile-poster img{filter:saturate(.6) brightness(1.04) contrast(.92);opacity:.82;transition:filter .3s,opacity .3s}
+html[data-theme="dark"] .tile-poster img{filter:saturate(.55) brightness(.9);opacity:.78}
+.film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:none;opacity:1}
+.tile-poster,.tile-poster.no-image{border-radius:10px;box-shadow:none}
+.film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{box-shadow:0 14px 30px #0004}
+.tile-title,html[data-theme="dark"] .tile-title{opacity:1}
+.tile-title .t-main{font-size:15px;font-weight:600}
+.film-tile:hover,.film-tile:focus-visible{transform:scale(1.05)}
+.ht-cell .session-link{border-radius:12px;background:var(--line-soft);border:0}
+.hour-table .ht-hour{background:var(--line-soft);border-radius:99px;padding:3px 0;margin:6px 6px 0}
