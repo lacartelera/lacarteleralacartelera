@@ -187,7 +187,7 @@ html .film-dialog .s-venue{font-size:12px;font-weight:400;opacity:.7}
 .tile-poster::after{display:none}
 .tile-poster img{filter:grayscale(1) contrast(.6) brightness(1.3);opacity:.5;transition:filter .3s,opacity .3s}
 html[data-theme="dark"] .tile-poster img{filter:grayscale(1) contrast(.75) brightness(.85);opacity:.5}
-.film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{transform:scale(1.09);box-shadow:0 16px 36px #00000052}
+.film-tile:hover .tile-poster,.film-tile:focus-visible .tile-poster{box-shadow:0 16px 36px #00000052}
 .film-tile:hover .tile-poster img,.film-tile:focus-visible .tile-poster img{filter:none;opacity:1}
 .t-year{font-weight:400;color:var(--sub);white-space:nowrap}
 .dialog-head h3 .t-year{font-size:.62em;letter-spacing:0}
@@ -204,3 +204,11 @@ html[data-theme="dark"] .film-dialog{--bg:#1b1f24}
 html .film-dialog .ht-cell .session-link{flex-direction:row;justify-content:center;gap:4px;min-height:0;padding:6px 10px;border-radius:12px}
 html .film-dialog .ht-cell .s-time{font-size:16px}
 @media(max-width:520px){.hour-table{grid-template-columns:100px repeat(var(--cols,1),minmax(98px,1fr));min-width:calc(100px + var(--cols,1) * 98px)}.ht-venue{font-size:13px}}
+
+/* v11: el título acompaña al cartel: apagado en reposo; al pasar, crece con él y recupera todo su color */
+.film-tile{transform-origin:50% 35%;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.film-tile:hover,.film-tile:focus-visible{transform:scale(1.08)}
+.tile-title{opacity:.55;transition:opacity .3s}
+html[data-theme="dark"] .tile-title{opacity:.5}
+.film-tile:hover .tile-title,.film-tile:focus-visible .tile-title{opacity:1}
+@media(prefers-reduced-motion:reduce){.film-tile,.tile-poster,.tile-title{transition:none}}
