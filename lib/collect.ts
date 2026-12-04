@@ -1,7 +1,7 @@
 // Recoge las carteleras de todas las fuentes. Lo usa scripts/generar.mjs (GitHub Actions).
 // No depende de ningún servicio externo de alojamiento: solo lee webs públicas con fetch.
 import { isValenciaSession } from './geography.js';
-import { commercialSources, collectReserva, collectYelmo } from './commercial.ts';
+import { cinestudioUrl, collectOcine, collectOcineCalendar, collectReserva, collectYelmo, commercialSources, ocineUrl, parseCinestudio } from './commercial.ts';
 import { culturalSources, collectCultural, parseStructured, readPage } from './cultural.ts';
 import { parsePosterCatalog, unifyPosters } from './poster-catalog.ts';
 import { madridDate, mergeSessions, parseBabel, parseFilmoteca, parseLys, parseLysCartelera } from './listings.ts';
@@ -33,11 +33,21 @@ export async function getListings(previous: any = null) {
       return sessions;
     } },
     { name: 'Cines Lys', url: 'https://www.reservaentradas.com/cine/valencia/cineslys', coverage: 'Cartelera y horarios oficiales.', parse: async (body: string) => parseLysCartelera(body, today) },
-    ...commercialSources.map(source => ({ ...source, coverage: 'Sesiones fechadas publicadas por la sala y su plataforma oficial de entradas.', collect: async () => {
+    { name: 'Ocine Premium Aqua', url: ocineUrl, coverage: 'Horarios de la plataforma oficial y de SensaCine.', collect: async () => {
+      const [official, secondary] = await Promise.all([collectOcine().catch(() => []), collectOcineCalendar(today, ocineUrl).catch(() => [])]);
+      if (!official.length && !secondary.length) throw new Error('sin sesiones');
+      return { sessions: [...official, ...secondary] };
+    } },
+    { name: 'Cinestudio d’Or', url: cinestudioUrl, coverage: 'Horarios semanales publicados por la sala; entradas como respaldo.', collect: async () => {
+      try { const direct = parseCinestudio(await readPage(cinestudioUrl), today); if (direct.length) return { sessions: direct }; } catch { /* se prueba el respaldo */ }
+      const backup = commercialSources.find(source => source.name === 'Cinestudio d’Or')!;
+      return collectReserva(await readPage(backup.url), backup.name, backup.url, Date.now() + 16000);
+    } },
+    ...commercialSources.filter(source => source.name !== 'Cinestudio d’Or').map(source => ({ ...source, coverage: 'Sesiones fechadas publicadas por la sala y su plataforma oficial de entradas.', collect: async () => {
       if (source.kind === 'yelmo') return { sessions: await collectYelmo() };
       const deadline = Date.now() + 16000;
       const body = await readPage(source.url);
-      return source.kind === 'reserva' ? collectReserva(body, source.name, source.url, deadline) : { sessions: parseStructured(body, source.url, source.name) };
+      return source.kind === 'reserva' ? collectReserva(body, source.name, source.url, deadline) : { sessions: parseStructured(body, source.url, source.name, true) };
     } })),
     ...culturalSources.map(source => ({ ...source, parse: async (body: string) => source.kind === 'filmoteca' ? parseFilmoteca(body, today).map(s => ({ ...s, venue: 'Filmoteca d’Estiu' })) : collectCultural(source, body) })),
   ];

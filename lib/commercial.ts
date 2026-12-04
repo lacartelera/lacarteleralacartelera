@@ -2,6 +2,7 @@ import { load } from 'cheerio';
 import { displayName } from './presentation.js';
 import type { Session } from './listings.ts';
 import { readPage } from './cultural.ts';
+import { addDays, normalize } from './filters.js';
 
 export const commercialSources = [
   {name:'ABC Park',url:'https://www.reservaentradas.com/cine/valencia/abcpark',kind:'reserva'},
@@ -75,4 +76,98 @@ export async function collectYelmo(){
   const response=await fetch('https://yelmocines.es/now-playing.aspx/GetNowPlaying',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:'{"cityKey": "valencia"}',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error('Yelmo unavailable');
   return parseYelmo(await response.json());
+}
+
+export const cinestudioUrl='https://www.cinestudiodor.es/';
+export const ocineUrl='https://tickets.ocinepremiumaqua.es/';
+
+export function parseCinestudio(html:string, today:string):Session[] {
+  const $=load(html), sessions:Session[]=[];
+  const months=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const hours=(text:string)=>[...text.matchAll(/\b((?:[01]?\d|2[0-3]):[0-5]\d)\s*h\b/gi)].map(match=>match[1].padStart(5,'0'));
+  $('.post h3 a').each((_,element)=>{
+    const heading=$(element), title=displayName(heading.text()), url=heading.attr('href') || '';
+    const publication=url.match(/^https:\/\/www\.cinestudiodor\.es\/(20\d{2})\/(\d{2})\//);
+    if(!title || !publication)return;
+    const schedule=heading.parent().siblings('span').first().clone();
+    const poster=schedule.find('img').first().attr('src');
+    schedule.find('p,a,script,style').remove();
+    schedule.find('br').replaceWith(' ');
+    const text=schedule.text().trim().replace(/\s+/g,' ');
+    const range=text.match(/^(\d{1,2})(?:\s+(?:de\s+)?(\p{L}+))?\s*[—–-]\s*(\d{1,2})\s+(?:de\s+)?(\p{L}+)/iu);
+    if(!range)return;
+    const lastMonth=months.indexOf(range[4].toLowerCase())+1;
+    const firstMonth=range[2]?months.indexOf(range[2].toLowerCase())+1:lastMonth;
+    if(!firstMonth || !lastMonth)return;
+    const monthGap=firstMonth-Number(publication[2]);
+    const firstYear=Number(publication[1])+(monthGap<-6?1:monthGap>6?-1:0);
+    const dateFor=(year:number,month:number,day:string)=>`${year}-${String(month).padStart(2,'0')}-${day.padStart(2,'0')}`;
+    const first=dateFor(firstYear,firstMonth,range[1]), last=dateFor(firstYear+Number(lastMonth<firstMonth),lastMonth,range[3]);
+    if(![first,last].every(date=>Number.isFinite(Date.parse(date)) && addDays(date,0)===date) || last<first || last>addDays(first,13))return;
+    const programme=text.slice(range[0].length);
+    const regular=hours(programme.replace(/\([^)]*\)/g,''));
+    const special=[...programme.matchAll(/\(([^)]*)\)/g)].map(match=>match[1]).filter(part=>hours(part).length);
+    const overrides=new Map<string,string[]>();
+    for(const part of special){
+      const days=normalize(part.split(/\d/)[0].trim()).match(/^(?:[lmxjvsd][\s,/]*)+$/)?.[0].match(/[lmxjvsd]/g);
+      if(!days)return;
+      for(const day of days)overrides.set(day,hours(part));
+    }
+    const vose=/\bV\.?O\.?S\b|versi[oó]n original subtitulada/i.test(title+' '+programme);
+    for(let date=first>today?first:today;date<=last;date=addDays(date,1)){
+      const day='dlmxjvs'[new Date(`${date}T12:00:00Z`).getUTCDay()];
+      for(const time of new Set(overrides.get(day) || regular))sessions.push({id:`dor-${title}-${date}-${time}`,title,venue:'Cinestudio d’Or',date,time,url,poster,vose,cycle:'',festival:false,details:vose?'Versión original subtitulada':'Programación de Cinestudio d’Or'});
+    }
+  });
+  return sessions;
+}
+
+export function parseOcine(payload:any):Session[] {
+  if(!Array.isArray(payload?.pelicules))throw new Error('Invalid OCINE response');
+  const sessions:Session[]=[];
+  for(const films of [payload.pelicules,payload.estrenes,payload.anticipades]){
+    if(!Array.isArray(films))continue;
+    for(const film of films){
+      const title=typeof film.titol==='string'?displayName(film.titol):'';
+      if(!title || !Array.isArray(film.sessions))continue;
+      for(const screening of film.sessions){
+        const date=screening.data, time=typeof screening.hora==='string'?screening.hora.slice(0,5):'';
+        if(!/^20\d{2}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))continue;
+        sessions.push({id:`ocine-${screening.planificacio || film.id}-${date}-${time}`,title,venue:'Ocine Premium Aqua',date,time,url:ocineUrl,vose:Array.isArray(film.propietats) && film.propietats.includes(14),cycle:'',festival:false,details:typeof screening.nomSala==='string'?screening.nomSala:''});
+      }
+    }
+  }
+  return sessions;
+}
+
+export async function collectOcine() {
+  const response=await fetch(new URL('api/v1/sessions',ocineUrl),{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({idioma:'es',urlWeb:ocineUrl})});
+  if(!response.ok)throw new Error('OCINE source unavailable');
+  return parseOcine(await response.json());
+}
+
+const ocineCalendar='https://www.sensacine.com/cines/cine/E0474/';
+
+export function parseOcineCalendar(html: string, today: string, ticketUrl: string) {
+  const $=load(html), sessions:Session[]=[];
+  const dateLabel=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(`${today}T12:00:00Z`));
+  $('.movie-card-theater').each((_,element)=>{
+    const card=$(element), title=displayName(card.find('.meta-title-link').first().text());
+    const poster=card.find('img.thumbnail-img').first().attr('src');
+    if(!title)return;
+    card.find('.showtimes-version').each((_,item)=>{
+      const screening=$(item), [date,format]=screening.find('.text').first().text().split(/\s+-\s+/).map(part=>part.trim().replace(/\s+/g,' '));
+      if(date!==dateLabel)return;
+      screening.find('.showtimes-hour-item-value').each((_,hour)=>{
+        const time=$(hour).text().trim();
+        if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))return;
+        sessions.push({id:`sensa-aqua-${title}-${today}-${time}`,title,venue:'Ocine Premium Aqua',date:today,time,url:ticketUrl,poster,vose:/subtitulad|\bVOSE\b/i.test(format || ''),cycle:'',festival:false,details:['Horario publicado por SensaCine',format].filter(Boolean).join(' · ')});
+      });
+    });
+  });
+  return sessions;
+}
+
+export async function collectOcineCalendar(today: string, ticketUrl: string) {
+  return parseOcineCalendar(await readPage(ocineCalendar,4500),today,ticketUrl);
 }
