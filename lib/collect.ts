@@ -79,5 +79,5 @@ export async function getListings(previous: any = null) {
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const tmdb = await enrichTmdb(sessions, previous);
   const filled = { sessions: tmdb.sessions };
-  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, tmdbCache: tmdb.cache, sources: results.map(r => r.source) };
+  return { today, fetchedAt: new Date().toISOString(), sessions: filled.sessions, tmdbCache: tmdb.cache, tmdb: tmdb.status, sources: results.map(r => r.source) };
 }

@@ -85,6 +85,7 @@ function openFilm(film) {
   const cycleLabel = film.cycles.join(' · '); if (cycleLabel) head.append(element('p',cycleLabel,'cycle-name'));
   head.append(trailerBlock(film));
   dialog.append(close, head);
+  let maxCols = 0;
   for (const day of film.days) {
     const block = element('section','','dialog-day');
     const label = element('h4',longDate(day.date),'day-label'), rel = day.date === data.today ? 'Hoy' : day.date === addDays(data.today,1) ? 'Mañana' : '';
@@ -93,6 +94,7 @@ function openFilm(film) {
     // Tabla cine × hora: una fila por cine y una columna por hora de inicio. Las sesiones de la misma hora
     // quedan en la misma columna, una debajo de otra, para compararlas de un vistazo.
     const { hours, rows } = hourTable(day.venues);
+    maxCols = Math.max(maxCols, hours.length);
     const table = element('div','','hour-table');
     table.style.setProperty('--cols', hours.length);
     table.append(element('span','','ht-corner'));
@@ -115,6 +117,8 @@ function openFilm(film) {
     const scroller = element('div','','hour-scroll'); scroller.append(table); block.append(scroller);
     dialog.append(block);
   }
+  // Ancho de la ficha = columna de cines + una columna por hora (sin deslizar); en pantallas estrechas se limita al ancho disponible.
+  dialog.style.width = `min(${60 + 128 + Math.max(maxCols, 3) * 98}px, calc(100vw - 24px))`;
   document.body.classList.add('dialog-open');
   dialog.showModal();
   dialog.scrollTop = 0;
@@ -191,7 +195,8 @@ async function fetchListings() {
     data.sessions = mergeSamePoster(unifyTitles(data.sessions));
     const failed = data.sources.filter(s => !s.available).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
-    $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}`;
+    const tm = data.tmdb, tmdbNote = !tm ? '' : !tm.enabled ? ' TMDB: sin clave (falta el secreto TMDB_API_KEY).' : tm.error ? ` TMDB: ${tm.error}.` : ` TMDB: ${tm.found} de ${tm.total} películas con cartel.`;
+    $('#status').textContent = `Consultado el ${dateLabel(data.today)} a las ${new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}).format(new Date(data.fetchedAt))} (Valencia).${failed.length ? ` Sin datos de: ${failed.join(', ')}.` : ''}${quiet.length ? ` Leídas sin sesiones: ${quiet.join(', ')}.` : ''}${tmdbNote}`;
     renderVenueOptions();
         render();
   } catch {

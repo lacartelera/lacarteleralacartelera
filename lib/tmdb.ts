@@ -47,20 +47,20 @@ async function lookup(rawTitle: string, year?: number): Promise<Hit | null> {
 
 export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 120000) {
   const cache: Record<string, Entry> = Object.fromEntries(Object.entries(previous?.tmdbCache || {}).filter(([, e]: any) => 'miss' in e || e.v === CACHE_V)) as Record<string, Entry>;
-  if (!process.env.TMDB_API_KEY) { console.log('TMDB: sin TMDB_API_KEY; no se añaden tráilers.'); return { sessions, cache }; }
+  if (!process.env.TMDB_API_KEY) { console.log('TMDB: sin TMDB_API_KEY; no se añaden carteles ni tráilers.'); return { sessions, cache, status: { enabled: false } }; }
   const byTitle = new Map<string, Session[]>();
   for (const s of sessions) { if (!byTitle.has(s.title)) byTitle.set(s.title, []); byTitle.get(s.title)!.push(s); }
   const titles = [...byTitle.keys()], now = Date.now(), deadline = now + budgetMs, H = 3600 * 1000;
   // Aciertos fijos; fallos cada 6 h; aciertos sin tráiler se reconsultan cada 24 h (los tráilers en español salen tarde).
   const todo = titles.filter(t => { const e = cache[t]; return !e || ('miss' in e ? now - e.miss > 6 * H : !e.trailer && now - e.at > 24 * H); });
-  let errors = 0;
+  let errors = 0, firstError = '';
   for (let i = 0; i < todo.length && Date.now() < deadline && errors < 5; i += 4) {
     await Promise.all(todo.slice(i, i + 4).map(async t => {
       const old = cache[t];
       try {
         if (old && 'id' in old) cache[t] = { ...old, trailer: await trailerOf(old.id), at: Date.now() };
         else { const list = byTitle.get(t)!; cache[t] = await lookup(t, list.find(s => s.year)?.year) || { miss: Date.now() }; }
-      } catch (e: any) { if (errors++ === 0) console.log(`TMDB: error (${e?.message}). Revisa TMDB_API_KEY.`); }
+      } catch (e: any) { if (errors++ === 0) { firstError = String(e?.message || 'error'); console.log(`TMDB: error (${firstError}). Revisa TMDB_API_KEY.`); } }
     }));
   }
   const out = sessions.map(s => {
@@ -72,5 +72,5 @@ export async function enrichTmdb(sessions: Session[], previous: any, budgetMs = 
   });
   const hits = titles.filter(t => 'id' in (cache[t] || {}));
   console.log(`TMDB: ${hits.length}/${titles.length} películas encontradas, ${hits.filter(t => (cache[t] as Hit).trailer).length} con tráiler en español.`);
-  return { sessions: out, cache: Object.fromEntries(Object.entries(cache).filter(([t]) => titles.includes(t))) };
+  return { sessions: out, cache: Object.fromEntries(Object.entries(cache).filter(([t]) => titles.includes(t))), status: { enabled: true, total: titles.length, found: hits.length, error: firstError ? `error de TMDB (${firstError}); revisa la clave` : undefined } };
 }

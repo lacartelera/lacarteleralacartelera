@@ -34,8 +34,15 @@ test('TMDB aporta año y cartel de 780 px', async context => {
   process.env.TMDB_API_KEY = 'clave-de-prueba';
   context.mock.method(globalThis, 'fetch', async url => new Response(JSON.stringify(String(url).includes('/search/movie')
     ? { results: [{ id: 7, title: 'I Want Your Sex', original_title: 'I Want Your Sex', release_date: '2026-02-05', poster_path: '/p.jpg' }] } : { results: [] })));
-  const { sessions } = await enrichTmdb([{ title: 'I Want Your Sex', venue: 'V', date: '2026-12-05', time: '20:00', url: '' }], null, 5000);
+  const { sessions, status } = await enrichTmdb([{ title: 'I Want Your Sex', venue: 'V', date: '2026-12-05', time: '20:00', url: '' }], null, 5000);
   delete process.env.TMDB_API_KEY;
+  assert.deepEqual([status.enabled, status.found, status.total], [true, 1, 1]);
   assert.equal(sessions[0].year, 2026);
   assert.equal(sessions[0].poster, 'https://image.tmdb.org/t/p/w780/p.jpg');
+});
+
+test('sin clave, TMDB se declara desactivado en el estado', async () => {
+  delete process.env.TMDB_API_KEY;
+  const { status } = await enrichTmdb([{ title: 'X', venue: 'V', date: '2026-12-05', time: '20:00', url: '' }], null, 1000);
+  assert.equal(status.enabled, false);
 });
