@@ -34,7 +34,9 @@ html .film-tile.picked .tile-title{opacity:1}
 .pl-toggle:hover,.pl-toggle:focus,.pl-toggle:focus-visible{background:#fff;color:#000;border:0;outline:0;box-shadow:none}
 .pl-cal,html[data-theme] .pl-cal{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;width:50px;height:60px;padding:0 2px 0 6px;border-radius:20px 0 0 20px;display:grid;place-items:center;cursor:pointer;background:#fffffff0;color:#1d1d1f;border:0;box-shadow:0 0 0 .5px #0002,-6px 8px 28px #0000004d;backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);transition:transform .35s cubic-bezier(.32,.72,0,1),width .35s cubic-bezier(.32,.72,0,1)}
 .pl-cal:hover{width:56px}.pl-cal:active{transform:translateY(-50%) scale(.94)}
-.pl-cal .pl-n{position:absolute;top:6px;left:5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#ff3b30;color:#fff;font:600 11px/19px -apple-system,sans-serif;text-align:center}
+.pl-cal .pl-n{position:absolute;top:-8px;left:-8px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#ff3b30;color:#fff;font:600 14px/24px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center;box-shadow:0 2px 6px #0005;pointer-events:none}
+.pl-cal .pl-n.bump{animation:plbadge .45s cubic-bezier(.32,.72,0,1.4)}
+@keyframes plbadge{0%{transform:scale(.4)}100%{transform:scale(1)}}
 .pl-dialog::backdrop{background:#0006;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .film-dialog .pl-sec{margin-top:22px}
 .film-dialog .pl-sec>h4{margin:0 0 4px;font-size:17px;font-weight:650}
@@ -127,7 +129,7 @@ function updateFab() {
     fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v3.5M16 3v3.5"/></svg><span class="pl-n"></span>';
     document.body.append(fabBtn);
   }
-  const n = Object.keys(store.films).length; fabBtn.querySelector('.pl-n').textContent = n; fabBtn.setAttribute('aria-label', `Mi calendario (${n} películas)`);
+  const n = Object.keys(store.films).length; const nb = fabBtn.querySelector('.pl-n'); if (nb.textContent !== String(n)) { nb.textContent = n; nb.classList.remove('bump'); void nb.offsetWidth; nb.classList.add('bump'); } nb.hidden = !n; fabBtn.setAttribute('aria-label', `Mi calendario (${n} películas)`);
 }
 function setData(d) { data = d; updateFab(); if (dialog?.open) paint(); }
 function decorate(tile, film) {
