@@ -310,3 +310,5 @@ html[data-theme="dark"] body dialog.film-dialog{--tbl:#38383a}
 html body dialog.film-dialog .hour-table{background:var(--tbl)}
 html body dialog.film-dialog .ht-venue,html body dialog.film-dialog .ht-corner,html[data-theme="dark"] body dialog.film-dialog .ht-venue,html[data-theme="dark"] body dialog.film-dialog .ht-corner{background:var(--tbl);box-shadow:none;border-radius:0}
 html body dialog.film-dialog .ht-hour{background:transparent;border-radius:0}
+html body dialog.film-dialog .dialog-day .ht-hour,html body dialog.film-dialog .ht-hour{background:none!important;border:0!important;box-shadow:none!important;color:var(--fg)!important;font-weight:600}
+html .heading{margin-top:32px}
