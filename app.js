@@ -34,6 +34,7 @@ html .film-tile.picked .tile-title{opacity:1}
 .pl-toggle:hover,.pl-toggle:focus,.pl-toggle:focus-visible{background:#fff;color:#000;border:0;outline:0;box-shadow:none}
 .pl-cal,html[data-theme] .pl-cal{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;width:52px;height:60px;padding:0 2px 0 6px;border-radius:20px 0 0 20px;display:grid;place-items:center;cursor:pointer;background:#fffffff0;color:#1d1d1f;border:0;box-shadow:0 0 0 .5px #0002,-6px 8px 28px #0000004d;backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);transition:transform .35s cubic-bezier(.32,.72,0,1),width .35s cubic-bezier(.32,.72,0,1)}
 .pl-cal:hover{width:56px}.pl-cal:active{transform:translateY(-50%) scale(.94)}
+@media(max-width:700px){.pl-cal,html[data-theme] .pl-cal{top:auto;bottom:calc(18px + env(safe-area-inset-bottom));transform:none;width:44px;height:54px}.pl-cal:hover{width:44px}.pl-cal:active{transform:scale(.94)}body{padding-bottom:84px}}
 .pl-cal .pl-n{position:absolute;top:-8px;left:-8px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#ff3b30;color:#fff;font:600 14px/24px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center;box-shadow:0 2px 6px #0005;pointer-events:none}
 .pl-cal .pl-n.bump{animation:plbadge .45s cubic-bezier(.32,.72,0,1.4)}
 @keyframes plbadge{0%{transform:scale(.4)}100%{transform:scale(1)}}
