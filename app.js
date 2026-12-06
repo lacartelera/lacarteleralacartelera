@@ -18,7 +18,7 @@ const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const nowHHMM = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(new Date());
 
-let store = { films: {}, picks: {}, off: {}, offV: {} };   // films:{título:true}; picks:{título:"fecha|hora|sala"|"none"}; off:{fecha:true} días no disponibles; offV:{cine:true} cines descartados
+let store = { films: {}, picks: {}, off: {}, selV: {} };   // films:{título:true}; picks:{título:"fecha|hora|sala"|"none"}; off:{fecha:true} días no disponibles; selV:{cine:true} cines elegidos
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 let data, dialog, fabBtn, active = null;
@@ -29,11 +29,9 @@ html .film-tile.picked .tile-poster{box-shadow:0 0 0 3px var(--title),0 14px 30p
 html .film-tile.picked .tile-poster img{filter:none;opacity:1}
 html .film-tile.picked .tile-poster::after{opacity:0}
 html .film-tile.picked .tile-title{opacity:1}
-.pl-toggle{position:absolute;top:8px;right:8px;z-index:4;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 17px/1 sans-serif;cursor:pointer;background:#000a;color:#fff;border:1.5px solid #fffc;backdrop-filter:blur(4px)}
-.pl-toggle:hover,.pl-toggle:focus-visible{background:#000;outline:2px solid #fff}
-.picked .pl-toggle{width:auto;height:auto;min-height:30px;max-width:calc(100% - 16px);padding:6px 11px;border-radius:16px;font-size:11.5px;line-height:1.2;text-align:left;background:var(--title);color:var(--bg,#fff);border-color:var(--title)}
-.pl-fab{position:fixed;right:18px;bottom:18px;z-index:20;padding:13px 20px;border-radius:99px;font-weight:650;font-size:15px;cursor:pointer;box-shadow:0 6px 24px #0006;background:var(--title);color:var(--bg,#fff);border:0}
-.pl-fab[hidden]{display:none}
+.pl-toggle{position:absolute;top:8px;right:8px;z-index:4;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 19px/1 sans-serif;cursor:pointer;background:#fff;color:#000;border:0;box-shadow:0 1px 4px #0004}
+.pl-toggle:hover,.pl-toggle:focus-visible{background:#fff;outline:2px solid var(--title)}
+.pl-cal{font-weight:650;font-size:13px;padding:9px 15px}
 .film-dialog .pl-sec{margin-top:22px}
 .film-dialog .pl-sec>h4{margin:0 0 4px;font-size:17px;font-weight:650}
 .film-dialog .pl-days{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -49,6 +47,8 @@ html .film-tile.picked .tile-title{opacity:1}
 .film-dialog .pl-blk b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
 .film-dialog .pl-blk small{display:block;opacity:.75}
 .film-dialog .pl-blk.warn{outline:2px solid #d93025}
+.film-dialog .pl-blk.cand{background:repeating-linear-gradient(135deg,#8883 0 5px,transparent 5px 10px);color:var(--title);outline:1px dashed var(--title);outline-offset:-1px}
+.film-dialog .pl-blk.cand:hover{background:repeating-linear-gradient(135deg,#8886 0 5px,transparent 5px 10px)}
 .film-dialog .pl-warn{color:#d93025;font-size:13px;margin-top:6px}
 .film-dialog .pl-item{margin-top:8px;border:1px solid var(--line-soft,#8883);border-radius:12px;padding:6px 10px}
 .film-dialog .pl-item.act{border-color:var(--title)}
@@ -82,8 +82,8 @@ const byTime = (a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`
 
 function updateFab() {
   injectStyle();
-  if (!fabBtn) { fabBtn = el('button', '', 'pl-fab'); fabBtn.type = 'button'; fabBtn.onclick = openCalendar; document.body.append(fabBtn); }
-  const n = Object.keys(store.films).length; fabBtn.hidden = !n; fabBtn.textContent = `📅 Mi calendario (${n})`;
+  if (!fabBtn) { fabBtn = el('button', '', 'pl-cal theme-toggle'); fabBtn.type = 'button'; fabBtn.onclick = openCalendar; const th = document.getElementById('theme'); th ? th.before(fabBtn) : document.querySelector('header .container')?.append(fabBtn); }
+  const n = Object.keys(store.films).length; fabBtn.textContent = `📅 Mi calendario (${n})`;
 }
 function setData(d) { data = d; updateFab(); if (dialog?.open) paint(); }
 function decorate(tile, film) {
@@ -91,7 +91,7 @@ function decorate(tile, film) {
   const key = film.title, box = tile.querySelector('.tile-poster'); if (!box) return;
   const on = () => !!store.films[key];
   const t = el('span', '+', 'pl-toggle'); t.setAttribute('role', 'checkbox'); t.tabIndex = 0;
-  const sync = () => { tile.classList.toggle('picked', on()); t.textContent = on() ? '✓ Añadida a mi calendario' : '+'; t.setAttribute('aria-checked', String(on())); t.setAttribute('aria-label', `${on() ? 'Quitar de' : 'Añadir a'} mi calendario: ${film.title}`); };
+  const sync = () => { tile.classList.toggle('picked', on()); t.textContent = '+'; t.setAttribute('aria-checked', String(on())); t.setAttribute('aria-label', `${on() ? 'Quitar de' : 'Añadir a'} mi calendario: ${film.title}`); };
   const flip = e => { e.preventDefault(); e.stopPropagation(); if (on()) { delete store.films[key]; delete store.picks[key]; } else store.films[key] = true; save(); sync(); updateFab(); };
   t.onclick = flip; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') flip(e); };
   box.append(t); sync();
@@ -99,6 +99,7 @@ function decorate(tile, film) {
 
 // Sesiones de una película en los 7 días (hoy: solo las que no han empezado).
 function sessionsOf(f, dates, now) {
+  f.total = f.days.reduce((c, d) => c + (d.date < dates[0] ? 0 : d.venues.reduce((n, v) => n + v.screenings.length, 0)), 0);
   const out = [], today = dates[0];
   for (const day of f.days) {
     if (!dates.includes(day.date)) continue;
@@ -111,19 +112,19 @@ function sessionsOf(f, dates, now) {
 }
 // Elegida: la marcada. Una película con una sola sesión en los 7 días se mantiene siempre colocada.
 function pick(a) {
-  if (a.every.length === 1) return a.ss[0];
+  if (a.solo) return a.ss[0];
   const v = store.picks[a.k];
   return v === 'none' ? null : a.ss.find(s => s.id === v) || null;
 }
 function suggest(all) {
-  const fixed = all.filter(a => a.every.length === 1).map(a => a.ss[0]);
-  const items = all.filter(a => a.every.length !== 1 && a.ss.some(s => s.time)).sort((a, b) => a.ss.length - b.ss.length);
+  const fixed = all.filter(a => a.solo).map(a => a.ss[0]);
+  const items = all.filter(a => !a.solo && a.ss.some(s => s.time)).sort((a, b) => a.ss.length - b.ss.length);
   let best = [], bestN = 0, nodes = 0; const cur = [];
   const count = () => cur.filter(Boolean).length;
   const rec = i => {
     if (nodes++ > 20000 || count() + items.length - i <= bestN) return;
     if (i === items.length) { bestN = count(); best = [...cur]; return; }
-    for (const s of items[i].ss) if (s.time && fixed.every(f => clash(f, s) !== 'overlap') && cur.every(c => !c || clash(c, s) !== 'overlap')) { cur.push(s); rec(i + 1); cur.pop(); }
+    for (const s of items[i].ss) if (s.time && fixed.every(f => f.date !== s.date) && cur.every(c => !c || c.date !== s.date)) { cur.push(s); rec(i + 1); cur.pop(); }
     cur.push(null); rec(i + 1); cur.pop();
   };
   rec(0);
@@ -157,7 +158,7 @@ function removeFilm(k) {
 }
 function paint() {
   const keep = dialog.scrollTop, now = nowHHMM(), dates = Array.from({ length: 7 }, (_, i) => addDays(data.today, i));
-  const all = selected().map(f => { const k = keyOf(f), every = sessionsOf(f, dates, now); return { f, k, every, ss: every.length === 1 ? every : every.filter(s => !store.off[s.date] && !store.offV[s.venue]) }; });
+  const all = selected().map(f => { const k = keyOf(f), every = sessionsOf(f, dates, now), solo = f.total === 1 && every.length === 1; return { f, k, every, solo, ss: solo ? every : every.filter(s => !store.off[s.date] && store.selV[s.venue]) }; });
   const picks = new Map(all.map(a => [a.k, pick(a)])), placed = [...picks.values()].filter(Boolean), plan = placed.filter(p => p.time).sort(byTime);
   const pending = all.filter(a => a.ss.length && !picks.get(a.k)).sort((a, b) => a.ss.length - b.ss.length);
   if (active !== '__none' && (!active || !all.some(a => a.k === active))) active = pending[0]?.k || null;
@@ -177,52 +178,57 @@ function paint() {
   }
   s1.append(days); dialog.append(s1);
 
-  // 2. Semana
-  const s2 = el('section', '', 'pl-sec'); s2.append(el('h4', '2 · Mi semana'));
+  // 2. Cines (selección explícita)
+  const venues = [...new Set(all.flatMap(a => a.every.map(s => s.venue)))].sort((x, y) => x.localeCompare(y, 'es'));
+  const sv = el('section', '', 'pl-sec'); sv.append(el('h4', '2 · ¿En qué cines?'), el('p', 'Elige los cines a los que irías; después verás sus posibles sesiones en tu semana (rayadas) para quedarte con las que quieras.', 'pl-note'));
+  const vrow = el('div', '', 'pl-days');
+  for (const v of venues) {
+    const n = all.reduce((c, a) => c + a.every.filter(s => s.venue === v).length, 0);
+    const b = el('button', v, store.selV[v] ? '' : 'off'); b.type = 'button'; b.setAttribute('aria-pressed', String(!!store.selV[v]));
+    b.append(el('small', `${n} ${n === 1 ? 'sesión' : 'sesiones'}`));
+    b.onclick = () => { if (store.selV[v]) delete store.selV[v]; else store.selV[v] = true; save(); paint(); };
+    vrow.append(b);
+  }
+  const allB = el('button', 'Todos'); allB.type = 'button'; allB.onclick = () => { for (const v of venues) store.selV[v] = true; save(); paint(); };
+  const noB = el('button', 'Ninguno'); noB.type = 'button'; noB.onclick = () => { store.selV = {}; save(); paint(); };
+  vrow.prepend(allB, noB);
+  sv.append(vrow); dialog.append(sv);
+
+  // 3. Semana (sesiones elegidas + candidatas rayadas)
+  const s2 = el('section', '', 'pl-sec'); s2.append(el('h4', '3 · Mi semana'), el('p', 'Las sesiones rayadas son posibles: toca las que quieras mantener. Toca una mantenida para quitarla.', 'pl-note'));
   const sc = el('div', '', 'pl-scroll'), grid = el('div', '', 'pl-week');
   for (const d of dates) {
     const col = el('div', '', 'pl-col' + (store.off[d] ? ' off' : '')); col.append(el('h5', `${cap(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${d === data.today ? ' · hoy' : ''}`));
-    for (const p of placed.filter(q => q.date === d).sort(byTime)) {
+    const cands = pending.flatMap(a => a.ss.filter(s => s.date === d).map(s => ({ ...s, a })));
+    for (const p of [...placed.filter(q => q.date === d), ...cands].sort(byTime)) {
+      if (p.a) { const b = el('button', '', 'pl-blk cand'); b.type = 'button'; b.title = 'Mantener esta sesión'; b.append(el('b', p.time || 'Consultar'), document.createTextNode(p.film.title), el('small', p.venue)); b.onclick = () => { store.picks[p.a.k] = p.id; save(); active = null; paint(); }; col.append(b); continue; }
       const bad = placed.some(o => o !== p && clash(p, o) === 'overlap');
       const b = el('button', '', 'pl-blk' + (bad ? ' warn' : '')); b.type = 'button'; b.append(el('b', p.time || 'Consultar'), document.createTextNode(p.film.title), el('small', p.venue));
-      b.onclick = () => { active = keyOf(p.film); paint(); }; col.append(b);
+      b.title = 'Quitar / cambiar'; b.onclick = () => { if (!all.find(q => q.k === keyOf(p.film)).solo) store.picks[keyOf(p.film)] = 'none'; save(); active = null; paint(); }; col.append(b);
     }
     grid.append(col);
   }
   sc.append(grid); s2.append(sc);
   for (const p of plan) for (const o of plan) if (o !== p && byTime(o, p) < 0) { const c = clash(p, o); if (c) s2.append(el('div', c === 'overlap' ? `⚠ «${p.film.title}» (${p.time}) se solapa con «${o.film.title}» (${o.time}).` : `⚠ Poco margen entre «${o.film.title}» y «${p.film.title}» (${p.date.slice(8)}/${p.date.slice(5, 7)}).`, 'pl-warn')); }
-  for (const a of all.filter(q => q.every.length === 1)) {
-    const u = a.every[0], extra = store.off[u.date] ? ' Ese día lo tenías desactivado.' : store.offV[u.venue] ? ' Ese cine lo tenías descartado.' : '';
-    s2.append(el('p', `ℹ «${a.f.title}» solo se proyecta ${fmt(u.date, { weekday: 'long', day: 'numeric', month: 'long' })}${u.time ? ` a las ${u.time}` : ''} en ${u.venue} (próximos 7 días); la mantengo en tu semana.${extra}`, 'pl-note'));
+  for (const a of all.filter(q => q.solo)) {
+    const u = a.every[0], extra = store.off[u.date] ? ' Ese día lo tenías desactivado.'  : '';
+    s2.append(el('p', `ℹ «${a.f.title}» solo se proyecta ${fmt(u.date, { weekday: 'long', day: 'numeric', month: 'long' })}${u.time ? ` a las ${u.time}` : ''} en ${u.venue} ; es su única sesión, así que la mantengo en tu semana.${extra}`, 'pl-note'));
   }
   dialog.append(s2);
 
-  // 3. Cines
-  const venues = [...new Set(all.flatMap(a => a.every.map(s => s.venue)))].sort((x, y) => x.localeCompare(y, 'es'));
-  const sv = el('section', '', 'pl-sec'); sv.append(el('h4', '3 · ¿En qué cines?'), el('p', 'Toca un cine para descartarlo; no se te ofrecerán sus sesiones.', 'pl-note'));
-  const vrow = el('div', '', 'pl-days');
-  for (const v of venues) {
-    const n = all.reduce((c, a) => c + a.every.filter(s => s.venue === v).length, 0);
-    const b = el('button', v, store.offV[v] ? 'off' : ''); b.type = 'button'; b.setAttribute('aria-pressed', String(!store.offV[v]));
-    b.append(el('small', `${n} ${n === 1 ? 'sesión' : 'sesiones'}`));
-    b.onclick = () => { if (store.offV[v]) delete store.offV[v]; else store.offV[v] = true; save(); paint(); };
-    vrow.append(b);
-  }
-  sv.append(vrow); dialog.append(sv);
-
   // 3. Película a película
-  const s3 = el('section', '', 'pl-sec'); s3.append(el('h4', '4 · Elige la sesión de cada película'), el('p', pending.length ? 'Empieza por la primera; las siguientes te avisarán si chocan con lo que ya has elegido.' : 'Todo colocado. Toca una película para cambiar su sesión.', 'pl-note'));
+  const s3 = el('section', '', 'pl-sec'); s3.append(el('h4', '4 · Detalle por película'), el('p', pending.length ? 'También puedes elegir aquí la sesión de cada película.' : 'Todo colocado. Toca una película para cambiar su sesión.', 'pl-note'));
   const order = [...pending, ...all.filter(a => !pending.includes(a))];
   for (const a of order) {
     const p = picks.get(a.k), item = el('div', '', 'pl-item' + (a.k === active ? ' act' : '')), hd = el('div', '', 'hd');
     const t = el('button', a.f.title); t.type = 'button'; t.onclick = () => { active = a.k === active ? '__none' : a.k; paint(); };
-    t.append(el('small', p ? `✓ ${cap(fmt(p.date, { weekday: 'short', day: 'numeric' }))} · ${p.time || 'consultar'} · ${p.venue}${a.every.length === 1 ? ' · única sesión' : ''}` : a.ss.length ? `Sin elegir · ${a.ss.length} opción${a.ss.length === 1 ? '' : 'es'}` : 'Sin sesiones con tus días y cines'));
+    t.append(el('small', p ? `✓ ${cap(fmt(p.date, { weekday: 'short', day: 'numeric' }))} · ${p.time || 'consultar'} · ${p.venue}${a.solo ? ' · única sesión' : ''}` : a.ss.length ? `Sin elegir · ${a.ss.length} opción${a.ss.length === 1 ? '' : 'es'}` : 'Sin sesiones con tus días y cines'));
     const rm = el('button', 'Quitar'); rm.type = 'button'; rm.onclick = () => { removeFilm(a.k); Object.keys(store.films).length ? paint() : dialog.close(); };
     hd.append(t, rm); item.append(hd);
     if (a.k === active) {
       const byDay = [...new Set(a.ss.map(s => s.date))];
-      if (a.every.length === 1) item.append(el('p', 'Solo se proyecta este día: no hay otra sesión que elegir.', 'pl-note'));
-      else if (!byDay.length) item.append(el('p', 'Sin sesiones con tus días y cines: activa alguno en los pasos 1 o 3.', 'pl-note'));
+      if (a.solo) item.append(el('p', 'Solo se proyecta este día: no hay otra sesión que elegir.', 'pl-note'));
+      else if (!byDay.length) item.append(el('p', 'Sin sesiones con tus días y cines: activa algún día (paso 1) o cine (paso 2).', 'pl-note'));
       for (const d of byDay) {
         item.append(el('div', cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })), 'pl-od'));
         const row = el('div', '', 'pl-opts');
@@ -230,7 +236,7 @@ function paint() {
           const on = p?.id === s.id, other = placed.find(o => o.film !== s.film && clash(s, o) === 'overlap');
           const b = el('button', '', 'pl-opt' + (on ? ' sel' : '') + (other ? ' clash' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
           b.append(el('b', `${other ? '⚠ ' : ''}${s.time || 'Consultar'}`), el('small', s.venue + (s.vose ? ' · VOSE' : '') + (s.free ? ' · Gratis' : '') + (other ? ` · choca con «${other.film.title}»` : '')));
-          b.onclick = () => { if (a.every.length === 1) return; store.picks[a.k] = on ? 'none' : s.id; save(); active = null; paint(); };
+          b.onclick = () => { if (a.solo) return; store.picks[a.k] = on ? 'none' : s.id; save(); active = null; paint(); };
           row.append(b);
         }
         item.append(row);
@@ -242,7 +248,7 @@ function paint() {
 
   const acts = el('div', '', 'pl-actions'), msg = el('span', '', 'pl-note');
   const mk = (t, fn) => { const b = el('button', t); b.type = 'button'; b.onclick = fn; acts.append(b); };
-  mk('Sugerir plan sin solapes', () => { suggest(all); active = null; paint(); });
+  mk('Sugerir plan (1 película al día)', () => { suggest(all); active = null; paint(); });
   if (plan.length) {
     mk('Copiar plan', async () => { try { await navigator.clipboard.writeText(planText(plan)); msg.textContent = 'Copiado.'; } catch { msg.textContent = 'No se pudo copiar.'; } });
     mk('Añadir a mi calendario (.ics)', () => download(plan));
