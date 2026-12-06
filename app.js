@@ -32,9 +32,14 @@ html .film-tile.picked .tile-title{opacity:1}
 .pl-toggle{position:absolute;top:8px;right:8px;z-index:4;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 19px/1 sans-serif;cursor:pointer;background:#fff;color:#000;border:0;box-shadow:none;outline:0}
 .picked .pl-toggle{width:auto;height:auto;min-height:30px;max-width:calc(100% - 16px);padding:6px 12px;border-radius:16px;font:650 11.5px/1.2 sans-serif;text-align:left}
 .pl-toggle:hover,.pl-toggle:focus,.pl-toggle:focus-visible{background:#fff;color:#000;border:0;outline:0;box-shadow:none}
-.pl-cal,html[data-theme] .pl-cal{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;width:52px;height:64px;padding:0 0 0 4px;border-radius:18px 0 0 18px;display:grid;place-items:center;cursor:pointer;background:var(--title);color:var(--bg,#fff);border:0;box-shadow:-4px 6px 22px #0005;transition:width .2s,transform .2s}
-.pl-cal:hover,.pl-cal:focus-visible{width:60px}
-.pl-cal .pl-n{position:absolute;top:7px;left:7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bg,#fff);color:var(--title);font:700 11px/18px sans-serif;text-align:center}
+.pl-cal,html[data-theme] .pl-cal{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:60;width:50px;height:60px;padding:0 2px 0 6px;border-radius:20px 0 0 20px;display:grid;place-items:center;cursor:pointer;background:#fffffff0;color:#1d1d1f;border:0;box-shadow:0 0 0 .5px #0002,-6px 8px 28px #0000004d;backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);transition:transform .35s cubic-bezier(.32,.72,0,1),width .35s cubic-bezier(.32,.72,0,1)}
+.pl-cal:hover{width:56px}.pl-cal:active{transform:translateY(-50%) scale(.94)}
+.pl-cal .pl-n{position:absolute;top:6px;left:5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#ff3b30;color:#fff;font:600 11px/19px -apple-system,sans-serif;text-align:center}
+.pl-dialog{--title:#1d1d1f;--sub:#6e6e73;--bg:#fff;--line-soft:#0000001a;background:#fff;color:#1d1d1f;border-radius:22px;box-shadow:0 30px 90px #0000007a,0 0 0 .5px #0002}
+.pl-dialog::backdrop{background:#0006;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html .pl-dialog button{background:#f5f5f7;color:#1d1d1f;border-color:#00000014}
+html .pl-dialog .pl-blk{background:#1d1d1f;color:#fff;border:0}
+html .pl-dialog .pl-blk.cand{background:repeating-linear-gradient(135deg,#8884 0 5px,transparent 5px 10px);color:#1d1d1f;border:0}
 .film-dialog .pl-sec{margin-top:22px}
 .film-dialog .pl-sec>h4{margin:0 0 4px;font-size:17px;font-weight:650}
 .film-dialog .pl-days{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
@@ -76,11 +81,11 @@ html .film-tile.picked .tile-title{opacity:1}
 .film-dialog .pl-opt.clash{border-color:#d93025}
 .film-dialog .pl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .pl-note{color:var(--sub);font-size:12px;margin:8px 0 0}
-@keyframes plpop{0%{transform:scale(.5);opacity:.4}55%{transform:scale(1.25);opacity:1}100%{transform:scale(1)}}
-@keyframes plflash{0%{box-shadow:0 0 0 0 var(--title)}100%{box-shadow:0 0 0 18px transparent}}
-.pl-toggle.pop{animation:plpop .45s cubic-bezier(.2,.9,.3,1.3)}
-.film-tile.flash .tile-poster{animation:plflash .6s ease-out}
-@media(prefers-reduced-motion:reduce){html .film-tile.picked{transform:none}.pl-toggle.pop,.film-tile.flash .tile-poster{animation:none}}`;
+@keyframes plpop{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1);opacity:1}}
+.pl-toggle.pop{animation:plpop .32s cubic-bezier(.32,.72,0,1)}
+html .film-tile{transition:transform .45s cubic-bezier(.32,.72,0,1)}
+html .film-tile .tile-poster{transition:transform .45s cubic-bezier(.32,.72,0,1),box-shadow .35s ease}
+@media(prefers-reduced-motion:reduce){html .film-tile.picked{transform:none}.pl-toggle.pop{animation:none}}`;
 let styled = false;
 const injectStyle = () => { if (styled) return; styled = true; const st = el('style'); st.textContent = CSS; document.head.append(st); };
 
@@ -111,7 +116,7 @@ function decorate(tile, film) {
   const on = () => !!store.films[key];
   const t = el('span', '+', 'pl-toggle'); t.setAttribute('role', 'checkbox'); t.tabIndex = 0;
   const sync = () => { tile.classList.toggle('picked', on()); t.textContent = on() ? 'Añadida a mi calendario' : '+'; t.setAttribute('aria-checked', String(on())); t.setAttribute('aria-label', `${on() ? 'Quitar de' : 'Añadir a'} mi calendario: ${film.title}`); };
-  const flip = e => { e.preventDefault(); e.stopPropagation(); const turningOn = !on(); if (on()) { delete store.films[key]; delete store.picks[key]; } else store.films[key] = true; save(); sync(); updateFab(); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); if (turningOn) { tile.classList.remove('flash'); void tile.offsetWidth; tile.classList.add('flash'); } };
+  const flip = e => { e.preventDefault(); e.stopPropagation(); if (on()) { delete store.films[key]; delete store.picks[key]; } else store.films[key] = true; save(); sync(); updateFab(); t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); };
   t.onclick = flip; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') flip(e); };
   box.append(t); sync();
 }
@@ -162,15 +167,25 @@ function download(plan) {
   const a = el('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar' })); a.download = 'mi-semana-de-cine.ics'; a.click();
 }
 
+let closing = false;
+const originDelta = () => { const r = dialog.getBoundingClientRect(), f = fabBtn.getBoundingClientRect(); return { dx: f.left + f.width / 2 - (r.left + r.width / 2), dy: f.top + f.height / 2 - (r.top + r.height / 2) }; };
+function closeCal() {
+  if (!dialog?.open || closing) return; closing = true;
+  const done = () => { closing = false; dialog.close(); dialog.getAnimations().forEach(a => a.cancel()); };
+  if (!dialog.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return done();
+  const o = originDelta(); dialog.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${o.dx}px,${o.dy}px) scale(.12)`, opacity: 0 }], { duration: 360, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = done;
+}
 function openCalendar() {
   if (!data) return;
   if (!dialog) {
-    dialog = el('dialog', '', 'film-dialog'); dialog.setAttribute('aria-label', 'Mi calendario de cine');
-    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+    dialog = el('dialog', '', 'film-dialog pl-dialog'); dialog.setAttribute('aria-label', 'Mi calendario de cine');
+    dialog.addEventListener('click', e => { if (e.target === dialog) closeCal(); });
+    dialog.addEventListener('cancel', e => { e.preventDefault(); closeCal(); });
     dialog.addEventListener('close', () => { document.body.classList.remove('dialog-open'); clearAll(); });
     document.body.append(dialog);
   }
   active = null; paint(); document.body.classList.add('dialog-open'); dialog.showModal(); dialog.scrollTop = 0;
+  if (dialog.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const o = originDelta(); dialog.animate([{ transform: `translate(${o.dx}px,${o.dy}px) scale(.12)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.32,.72,0,1)' }); }
 }
 function clearAll() {
   store = { films: {}, picks: {}, off: {}, selV: {} }; save(); updateFab();
@@ -187,7 +202,7 @@ function paint() {
   const pending = all.filter(a => a.ss.length && !picks.get(a.k)).sort((a, b) => a.ss.length - b.ss.length);
   if (active !== '__none' && (!active || !all.some(a => a.k === active))) active = pending[0]?.k || null;
   dialog.replaceChildren();
-  const x = el('button', '×', 'dialog-close'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); x.onclick = () => dialog.close();
+  const x = el('button', '×', 'dialog-close'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); x.onclick = closeCal;
   const head = el('div', '', 'dialog-head'); head.append(el('h3', 'Mi calendario'), el('p', 'Próximos 7 días', 'cycle-name')); dialog.append(x, head);
 
   // 1. Días disponibles

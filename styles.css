@@ -224,3 +224,5 @@ html[data-theme="dark"] .tile-poster img{filter:saturate(.55) brightness(.9);opa
 .film-tile:hover,.film-tile:focus-visible{transform:scale(1.05)}
 .ht-cell .session-link{border-radius:12px;background:var(--line-soft);border:0}
 .hour-table .ht-hour{background:var(--line-soft);border-radius:99px;padding:3px 0;margin:6px 6px 0}
+
+@media(max-width:580px){.film-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 12px!important}.tile-title .t-main{font-size:14px}.tile-title .t-sub{font-size:11.5px}}
