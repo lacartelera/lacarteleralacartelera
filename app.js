@@ -18,7 +18,7 @@ const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const nowHHMM = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(new Date());
 
-let store = { films: {}, picks: {}, off: {} };   // films:{título:true}; picks:{título:"fecha|hora|sala"|"none"}; off:{fecha:true} días no disponibles
+let store = { films: {}, picks: {}, off: {}, offV: {} };   // films:{título:true}; picks:{título:"fecha|hora|sala"|"none"}; off:{fecha:true} días no disponibles; offV:{cine:true} cines descartados
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 let data, dialog, fabBtn, active = null;
@@ -109,20 +109,21 @@ function sessionsOf(f, dates, now) {
   }
   return out.sort(byTime);
 }
-// Elegida: la marcada; si la película solo tiene una sesión en 7 días, esa; 'none' = descartada.
+// Elegida: la marcada. Una película con una sola sesión en los 7 días se mantiene siempre colocada.
 function pick(a) {
+  if (a.every.length === 1) return a.ss[0];
   const v = store.picks[a.k];
-  if (v === 'none') return null;
-  return a.ss.find(s => s.id === v) || (v === undefined && a.every.length === 1 && a.ss.length === 1 && a.ss[0].time ? a.ss[0] : null);
+  return v === 'none' ? null : a.ss.find(s => s.id === v) || null;
 }
 function suggest(all) {
-  const items = all.filter(a => a.ss.some(s => s.time)).sort((a, b) => a.ss.length - b.ss.length);
+  const fixed = all.filter(a => a.every.length === 1).map(a => a.ss[0]);
+  const items = all.filter(a => a.every.length !== 1 && a.ss.some(s => s.time)).sort((a, b) => a.ss.length - b.ss.length);
   let best = [], bestN = 0, nodes = 0; const cur = [];
   const count = () => cur.filter(Boolean).length;
   const rec = i => {
     if (nodes++ > 20000 || count() + items.length - i <= bestN) return;
     if (i === items.length) { bestN = count(); best = [...cur]; return; }
-    for (const s of items[i].ss) if (s.time && cur.every(c => !c || clash(c, s) !== 'overlap')) { cur.push(s); rec(i + 1); cur.pop(); }
+    for (const s of items[i].ss) if (s.time && fixed.every(f => clash(f, s) !== 'overlap') && cur.every(c => !c || clash(c, s) !== 'overlap')) { cur.push(s); rec(i + 1); cur.pop(); }
     cur.push(null); rec(i + 1); cur.pop();
   };
   rec(0);
@@ -156,7 +157,7 @@ function removeFilm(k) {
 }
 function paint() {
   const keep = dialog.scrollTop, now = nowHHMM(), dates = Array.from({ length: 7 }, (_, i) => addDays(data.today, i));
-  const all = selected().map(f => { const k = keyOf(f), every = sessionsOf(f, dates, now); return { f, k, every, ss: every.filter(s => !store.off[s.date]) }; });
+  const all = selected().map(f => { const k = keyOf(f), every = sessionsOf(f, dates, now); return { f, k, every, ss: every.length === 1 ? every : every.filter(s => !store.off[s.date] && !store.offV[s.venue]) }; });
   const picks = new Map(all.map(a => [a.k, pick(a)])), placed = [...picks.values()].filter(Boolean), plan = placed.filter(p => p.time).sort(byTime);
   const pending = all.filter(a => a.ss.length && !picks.get(a.k)).sort((a, b) => a.ss.length - b.ss.length);
   if (active !== '__none' && (!active || !all.some(a => a.k === active))) active = pending[0]?.k || null;
@@ -165,12 +166,12 @@ function paint() {
   const head = el('div', '', 'dialog-head'); head.append(el('h3', 'Mi calendario'), el('p', 'Próximos 7 días', 'cycle-name')); dialog.append(x, head);
 
   // 1. Días disponibles
-  const s1 = el('section', '', 'pl-sec'); s1.append(el('h4', '1 · ¿Qué días puedes ir?'), el('p', 'Toca un día para quitarlo; solo verás sesiones de los días que dejes activos.', 'pl-note'));
+  const s1 = el('section', '', 'pl-sec'); s1.append(el('h4', '1 · ¿Qué días puedes ir?'), el('p', 'Toca un día para quitarlo; solo verás sesiones de los días que dejes activos. Las películas con una sola sesión se mantienen siempre.', 'pl-note'));
   const days = el('div', '', 'pl-days');
   for (const d of dates) {
     const n = all.reduce((c, a) => c + a.every.filter(s => s.date === d).length, 0);
     const b = el('button', `${cap(fmt(d, { weekday: 'short' }))} ${fmt(d, { day: 'numeric' })}`, store.off[d] ? 'off' : ''); b.type = 'button'; b.setAttribute('aria-pressed', String(!store.off[d]));
-    b.append(el('small', `${n} sesión${n === 1 ? '' : 'es'}`));
+    b.append(el('small', `${n} ${n === 1 ? 'sesión' : 'sesiones'}`));
     b.onclick = () => { if (store.off[d]) delete store.off[d]; else store.off[d] = true; save(); paint(); };
     days.append(b);
   }
@@ -190,21 +191,38 @@ function paint() {
   }
   sc.append(grid); s2.append(sc);
   for (const p of plan) for (const o of plan) if (o !== p && byTime(o, p) < 0) { const c = clash(p, o); if (c) s2.append(el('div', c === 'overlap' ? `⚠ «${p.film.title}» (${p.time}) se solapa con «${o.film.title}» (${o.time}).` : `⚠ Poco margen entre «${o.film.title}» y «${p.film.title}» (${p.date.slice(8)}/${p.date.slice(5, 7)}).`, 'pl-warn')); }
-  if (all.some(a => a.every.length === 1)) s2.append(el('p', 'Las películas con una sola sesión ya están colocadas.', 'pl-note'));
+  for (const a of all.filter(q => q.every.length === 1)) {
+    const u = a.every[0], extra = store.off[u.date] ? ' Ese día lo tenías desactivado.' : store.offV[u.venue] ? ' Ese cine lo tenías descartado.' : '';
+    s2.append(el('p', `ℹ «${a.f.title}» solo se proyecta ${fmt(u.date, { weekday: 'long', day: 'numeric', month: 'long' })}${u.time ? ` a las ${u.time}` : ''} en ${u.venue} (próximos 7 días); la mantengo en tu semana.${extra}`, 'pl-note'));
+  }
   dialog.append(s2);
 
+  // 3. Cines
+  const venues = [...new Set(all.flatMap(a => a.every.map(s => s.venue)))].sort((x, y) => x.localeCompare(y, 'es'));
+  const sv = el('section', '', 'pl-sec'); sv.append(el('h4', '3 · ¿En qué cines?'), el('p', 'Toca un cine para descartarlo; no se te ofrecerán sus sesiones.', 'pl-note'));
+  const vrow = el('div', '', 'pl-days');
+  for (const v of venues) {
+    const n = all.reduce((c, a) => c + a.every.filter(s => s.venue === v).length, 0);
+    const b = el('button', v, store.offV[v] ? 'off' : ''); b.type = 'button'; b.setAttribute('aria-pressed', String(!store.offV[v]));
+    b.append(el('small', `${n} ${n === 1 ? 'sesión' : 'sesiones'}`));
+    b.onclick = () => { if (store.offV[v]) delete store.offV[v]; else store.offV[v] = true; save(); paint(); };
+    vrow.append(b);
+  }
+  sv.append(vrow); dialog.append(sv);
+
   // 3. Película a película
-  const s3 = el('section', '', 'pl-sec'); s3.append(el('h4', '3 · Elige la sesión de cada película'), el('p', pending.length ? 'Empieza por la primera; las siguientes te avisarán si chocan con lo que ya has elegido.' : 'Todo colocado. Toca una película para cambiar su sesión.', 'pl-note'));
+  const s3 = el('section', '', 'pl-sec'); s3.append(el('h4', '4 · Elige la sesión de cada película'), el('p', pending.length ? 'Empieza por la primera; las siguientes te avisarán si chocan con lo que ya has elegido.' : 'Todo colocado. Toca una película para cambiar su sesión.', 'pl-note'));
   const order = [...pending, ...all.filter(a => !pending.includes(a))];
   for (const a of order) {
     const p = picks.get(a.k), item = el('div', '', 'pl-item' + (a.k === active ? ' act' : '')), hd = el('div', '', 'hd');
     const t = el('button', a.f.title); t.type = 'button'; t.onclick = () => { active = a.k === active ? '__none' : a.k; paint(); };
-    t.append(el('small', p ? `✓ ${cap(fmt(p.date, { weekday: 'short', day: 'numeric' }))} · ${p.time || 'consultar'} · ${p.venue}${a.every.length === 1 ? ' · única sesión' : ''}` : a.ss.length ? `Sin elegir · ${a.ss.length} opción${a.ss.length === 1 ? '' : 'es'}` : 'Sin sesiones en tus días'));
+    t.append(el('small', p ? `✓ ${cap(fmt(p.date, { weekday: 'short', day: 'numeric' }))} · ${p.time || 'consultar'} · ${p.venue}${a.every.length === 1 ? ' · única sesión' : ''}` : a.ss.length ? `Sin elegir · ${a.ss.length} opción${a.ss.length === 1 ? '' : 'es'}` : 'Sin sesiones con tus días y cines'));
     const rm = el('button', 'Quitar'); rm.type = 'button'; rm.onclick = () => { removeFilm(a.k); Object.keys(store.films).length ? paint() : dialog.close(); };
     hd.append(t, rm); item.append(hd);
     if (a.k === active) {
       const byDay = [...new Set(a.ss.map(s => s.date))];
-      if (!byDay.length) item.append(el('p', 'Activa algún día en el paso 1 para ver sus sesiones.', 'pl-note'));
+      if (a.every.length === 1) item.append(el('p', 'Solo se proyecta este día: no hay otra sesión que elegir.', 'pl-note'));
+      else if (!byDay.length) item.append(el('p', 'Sin sesiones con tus días y cines: activa alguno en los pasos 1 o 3.', 'pl-note'));
       for (const d of byDay) {
         item.append(el('div', cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })), 'pl-od'));
         const row = el('div', '', 'pl-opts');
@@ -212,7 +230,7 @@ function paint() {
           const on = p?.id === s.id, other = placed.find(o => o.film !== s.film && clash(s, o) === 'overlap');
           const b = el('button', '', 'pl-opt' + (on ? ' sel' : '') + (other ? ' clash' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
           b.append(el('b', `${other ? '⚠ ' : ''}${s.time || 'Consultar'}`), el('small', s.venue + (s.vose ? ' · VOSE' : '') + (s.free ? ' · Gratis' : '') + (other ? ` · choca con «${other.film.title}»` : '')));
-          b.onclick = () => { store.picks[a.k] = on ? 'none' : s.id; save(); active = null; paint(); };
+          b.onclick = () => { if (a.every.length === 1) return; store.picks[a.k] = on ? 'none' : s.id; save(); active = null; paint(); };
           row.append(b);
         }
         item.append(row);
