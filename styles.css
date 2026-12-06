@@ -303,3 +303,10 @@ html body dialog.film-dialog .hour-scroll{overflow-x:auto;border-radius:16px;-we
 html body dialog.film-dialog .hour-table{padding:6px 0 6px 0}
 /* Texto de estado más arriba y discreto */
 html #status{margin:-14px 0 8px;font-size:7.5px;opacity:.4}
+
+/* Tabla de la ficha: fila y columna fijas con el mismo fondo que la tabla */
+html body dialog.film-dialog{--tbl:#e8e8ed}
+html[data-theme="dark"] body dialog.film-dialog{--tbl:#38383a}
+html body dialog.film-dialog .hour-table{background:var(--tbl)}
+html body dialog.film-dialog .ht-venue,html body dialog.film-dialog .ht-corner,html[data-theme="dark"] body dialog.film-dialog .ht-venue,html[data-theme="dark"] body dialog.film-dialog .ht-corner{background:var(--tbl);box-shadow:none;border-radius:0}
+html body dialog.film-dialog .ht-hour{background:transparent;border-radius:0}

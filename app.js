@@ -104,6 +104,9 @@ html .film-tile.picked .tile-title{opacity:1}
 .film-dialog .pl-opt.clash{border-color:#d93025}
 .film-dialog .pl-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .pl-note{color:var(--sub);font-size:12px;margin:8px 0 0}
+.pl-toggle{transition:opacity .25s ease,background .2s}
+@media(hover:hover){html .film-tile:not(.picked) .pl-toggle{opacity:0}html .film-tile:hover .pl-toggle,html .film-tile .pl-toggle:focus-visible{opacity:1}}
+@media(hover:none){html .film-tile:not(.picked) .pl-toggle{width:24px;height:24px;top:7px;right:7px;font-size:16px;background:#ffffffb8;color:#000;backdrop-filter:blur(6px)}}
 @keyframes plpop{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1);opacity:1}}
 .pl-toggle.pop{animation:plpop .32s cubic-bezier(.32,.72,0,1)}
 html .film-tile{transition:transform .45s cubic-bezier(.32,.72,0,1)}
