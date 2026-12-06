@@ -6,8 +6,10 @@ import { cycleGroups, groupFilms } from './lib/presentation.js';
 import { unifyTitles, mergeSamePoster } from './lib/names.js';
 import { isFilmContent } from './lib/content.js';
 import { hourTable } from './lib/hours.js';
-import { decorate, setData } from './lib/planner.js';
 window.__lc = 1;
+// Planificador: carga opcional. Si falla, la cartelera funciona igual sin él.
+let planner = { decorate() {}, setData() {} };
+import('./lib/planner.js').then(m => { planner = m; if (data) { planner.setData(data); render(); } }).catch(() => {});
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
 let data;
@@ -117,7 +119,7 @@ function filmTile(film) {
   if (yearLabel) title.append(element('i', yearLabel, 't-year'));
   tile.append(buildPoster(film,'tile-poster'), title);
   tile.onclick = () => openFilm(film);
-  decorate(tile, film);
+  planner.decorate(tile, film);
   return tile;
 }
 function render() {
@@ -178,7 +180,7 @@ async function fetchListings() {
     // Las sesiones de Yelmo guardadas antes del cambio apuntan a un dominio que ya no existe.
     data.sessions = data.sessions.filter(s=>s.date>=data.today && isValenciaSession(s) && isFilmContent(s)).map(s=>/inetvis\.yelmocines\.es/.test(s.url||'') ? {...s,url:'https://www.yelmocines.es/cartelera/valencia/mercado-de-campanar'} : s);
     data.sessions = mergeSamePoster(unifyTitles(data.sessions));
-    setData(data);
+    planner.setData(data);
     const failed = data.sources.filter(s => !s.available && !s.cached).map(s => s.error ? `${s.name} (${s.error})` : s.name);
     const quiet = data.sources.filter(s => s.available && s.sessionCount === 0).map(s => s.name);
     const tm = data.tmdb, tmdbNote = !tm ? '' : !tm.enabled ? ' TMDB: sin clave (falta el secreto TMDB_API_KEY).' : tm.error ? ` TMDB: ${tm.error}.` : ` TMDB: ${tm.found} de ${tm.total} películas con cartel.`;
