@@ -316,7 +316,7 @@ const dateLabel = date => new Intl.DateTimeFormat('es-ES', { day: 'numeric', mon
 function element(tag, text, className) { const el = document.createElement(tag); if (text) el.textContent = text; if (className) el.className = className; return el; }
 function toggle(button, active) { button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); }
 function safeLink(anchor, url) { try { const parsed = new URL(url); if (['https:','http:'].includes(parsed.protocol)) anchor.href = parsed.href; } catch {} anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
-function reset() { Object.assign(state, {day:'',venue:'',vose:false,free:false,rerelease:false,kind:'',cycle:'',query:''}); $('#search').value = ''; render(); }
+function reset() { Object.assign(state, {day:'',venue:'',vose:false,free:false,rerelease:false,kind:'',cycle:'',query:''}); $('#search').value = ''; render(); $('#srch')?.classList.remove('open'); }
 function renderVenueOptions() {
   const select=$('#venue-filter');select.replaceChildren(element('option','Todos los espacios'));
   select.firstElementChild.value='';
@@ -493,6 +493,10 @@ async function fetchListings() {
   } finally { fetching=false; $('#refresh').disabled=false; $('#listings').setAttribute('aria-busy','false'); }
 }
 $('#search').oninput = e => { state.query=e.target.value; render(); };
+const srch = $('#srch'), setSearch = open => { srch.classList.toggle('open', open); $('#search-btn').setAttribute('aria-expanded', String(open)); if (open) $('#search').focus(); };
+$('#search-btn').onclick = () => setSearch(true);
+$('#search').addEventListener('blur', () => { if (!$('#search').value) setSearch(false); });
+$('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#search').value = ''; state.query = ''; render(); setSearch(false); $('#search-btn').focus(); } });
 document.querySelectorAll('[data-period]').forEach(b => b.onclick = () => {state.period=b.dataset.period;state.day='';render();});
 document.querySelectorAll('[data-filter]').forEach(button => button.onclick = () => {
   if(button.dataset.filter==='all') Object.assign(state,{vose:false,free:false,rerelease:false});
@@ -511,7 +515,10 @@ document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { state.
 const themeButton = $('#theme');
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  themeButton.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
+  themeButton.innerHTML = theme === 'dark'
+    ? '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  themeButton.setAttribute('aria-label', theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
   try { localStorage.setItem('theme', theme); } catch {}
 }
 themeButton.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');

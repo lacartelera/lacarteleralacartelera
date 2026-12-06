@@ -226,3 +226,69 @@ html[data-theme="dark"] .tile-poster img{filter:saturate(.55) brightness(.9);opa
 .hour-table .ht-hour{background:var(--line-soft);border-radius:99px;padding:3px 0;margin:6px 6px 0}
 
 @media(max-width:580px){.film-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 12px!important}.tile-title .t-main{font-size:14px}.tile-title .t-sub{font-size:11.5px}}
+
+/* ===== Apple-like ===== */
+html body{letter-spacing:-.011em}
+html h1{font-weight:700;letter-spacing:-.035em}
+html header .search{border:0;border-radius:12px;background:rgba(120,120,128,.16);height:40px;padding:0 14px;box-shadow:none}
+html header .theme-toggle{border:0;background:rgba(120,120,128,.16);font-size:12px;padding:8px 14px}
+html .filter-panel{border:0;border-radius:22px;background:rgba(120,120,128,.1);padding:2px 18px}
+html .filter-row{border-color:rgba(120,120,128,.2)}
+html .filter-label{font-size:13px;font-weight:500;color:rgba(120,120,128,1)}
+html .filter-label span{display:none}
+html .filter-panel select,html .filter-panel button,html .sort button,html .days button{border:0;background:rgba(120,120,128,.16);box-shadow:none}
+html .filter-panel button.active,html .sort button.active,html .days button.active,html .filter-panel button[aria-pressed="true"],html .sort button[aria-pressed="true"],html .days button[aria-pressed="true"]{background:var(--title,#1d1d1f);color:var(--bg,#fff)}
+html #refresh{background:transparent!important;color:rgba(120,120,128,1)}
+html #status{font-size:11.5px;color:rgba(120,120,128,1);max-width:760px}
+html .heading h2{font-size:28px;font-weight:700;letter-spacing:-.03em}
+html .tile-poster{border-radius:14px;box-shadow:0 2px 6px #0003,0 12px 30px -12px #0006}
+html .film-tile:hover .tile-poster,html .film-tile:focus-visible .tile-poster{transform:translateY(-4px) scale(1.015)}
+html .tile-title .t-main{font-weight:600;letter-spacing:-.015em}
+
+/* Ficha de película */
+@keyframes pldlg{from{opacity:0;transform:translateY(18px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes plsheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes plfade{from{opacity:0}to{opacity:1}}
+html body dialog.film-dialog{--fg:#1d1d1f;--mut:#86868b;--chip:rgba(120,120,128,.14);--chip-h:rgba(120,120,128,.26);border:0;border-radius:28px;padding:26px 26px 22px;background:rgba(255,255,255,.86);color:var(--fg);backdrop-filter:blur(40px) saturate(1.8);-webkit-backdrop-filter:blur(40px) saturate(1.8);box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 40px 100px -20px rgba(0,0,0,.55);scrollbar-width:none}
+html[data-theme="dark"] body dialog.film-dialog{--fg:#f5f5f7;--chip:rgba(235,235,245,.12);--chip-h:rgba(235,235,245,.24);--mut:#98989d;background:rgba(28,28,30,.82);box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 40px 100px -20px rgba(0,0,0,.8)}
+html body dialog.film-dialog::-webkit-scrollbar{display:none}
+html body dialog.film-dialog:not(.pl-dialog)[open]{animation:pldlg .5s cubic-bezier(.32,.72,0,1)}
+html body dialog.film-dialog[open]::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:plfade .4s ease}
+html body dialog.film-dialog .dialog-close{width:30px;height:30px;font-size:17px;border:0;background:var(--chip);color:var(--mut);backdrop-filter:none}
+html body dialog.film-dialog .dialog-close:hover{background:var(--chip-h);color:var(--fg)}
+html body dialog.film-dialog .dialog-head h3{font-size:30px;font-weight:700;letter-spacing:-.035em;line-height:1.1;margin:0 44px 4px 0;color:var(--fg)}
+html body dialog.film-dialog .t-year{font-style:normal;color:var(--mut);font-size:15px}
+html body dialog.film-dialog p,html body dialog.film-dialog .cycle-name{color:var(--mut)}
+html body dialog.film-dialog .dialog-day{margin-top:24px}
+html body dialog.film-dialog .dialog-day .day-label{border:0;padding:0 0 10px;margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+html body dialog.film-dialog .day-rel{margin-left:8px;color:var(--fg);background:var(--chip);border-radius:99px;padding:2px 8px;font-size:10px}
+html body dialog.film-dialog .hour-table{background:var(--chip);border-radius:16px;padding:6px 8px}
+html body dialog.film-dialog .ht-venue{background:transparent;color:var(--fg);font-size:14px;font-weight:600}
+html body dialog.film-dialog .ht-hour{color:var(--mut);font-size:11px;font-weight:500}
+html body dialog.film-dialog .ht-corner{background:transparent}
+html body dialog.film-dialog .session-link{border:0;border-radius:10px;background:var(--fg);color:var(--bg,#fff);box-shadow:none;font-weight:600}
+html[data-theme="dark"] body dialog.film-dialog .session-link{color:#1c1c1e}
+html body dialog.film-dialog .session-link:hover{opacity:.82}
+html body dialog.film-dialog .language{opacity:.6}
+@media(max-width:580px){
+  html body dialog.film-dialog{width:100vw!important;max-width:100vw;margin:auto 0 0;border-radius:28px 28px 0 0;max-height:90vh;padding:22px 18px 28px}
+  html body dialog.film-dialog:not(.pl-dialog)[open]{animation:plsheet .5s cubic-bezier(.32,.72,0,1)}
+}
+@media(prefers-reduced-motion:reduce){html body dialog.film-dialog[open],html body dialog.film-dialog[open]::backdrop{animation:none}}
+
+/* Cabecera: herramientas como iconos */
+html header .container{position:relative}
+html .hdr-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+html .icon-btn,html header .theme-toggle{width:38px;height:38px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(120,120,128,.16);color:inherit;font-size:0;transition:background .2s,transform .2s}
+html .icon-btn:hover{background:rgba(120,120,128,.28)}html .icon-btn:active{transform:scale(.92)}
+html .srch{display:flex;flex-direction:row-reverse;align-items:center;gap:8px}
+html header .srch .search{width:0;min-width:0;height:38px;padding:0;opacity:0;margin:0;border-radius:19px;background:rgba(120,120,128,.16);border:0;transition:width .4s cubic-bezier(.32,.72,0,1),padding .4s cubic-bezier(.32,.72,0,1),opacity .25s;pointer-events:none}
+html .srch.open .search{width:min(300px,52vw);padding:0 16px;opacity:1;pointer-events:auto}
+@media(max-width:700px){
+  html header .container{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding-top:20px;padding-bottom:6px}
+  html .srch.open{position:absolute;left:16px;right:16px;top:16px;z-index:5}
+  html header .srch.open .search{width:100%;flex:1;background:rgba(120,120,128,.24)}
+  html header .container:has(.srch.open) h1,html header .container:has(.srch.open) #theme{visibility:hidden}
+}
+html[data-theme="light"] body dialog.film-dialog .session-link{background:#48484a;color:#fff}
+html header .srch .search:focus,html header .srch .search:focus-visible{outline:0;box-shadow:0 0 0 3px rgba(120,120,128,.3)}

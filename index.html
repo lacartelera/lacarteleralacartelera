@@ -6,7 +6,7 @@
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script><link rel="stylesheet" href="styles.css"><script defer src="vendor/smartcrop.js"></script><script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="container"><h1>La cartelera: València</h1><label for="search" class="sr-only">Buscar película, sala o ciclo</label><input type="search" id="search" class="search" placeholder="Buscar película, sala o ciclo"><button id="theme" type="button" class="theme-toggle">Modo claro</button></div></header>
+<header><div class="container"><h1>La cartelera: València</h1><div class="hdr-tools"><div class="srch" id="srch"><label for="search" class="sr-only">Buscar película, sala o ciclo</label><input type="search" id="search" class="search" placeholder="Buscar película, sala o ciclo" autocomplete="off"><button id="search-btn" type="button" class="icon-btn" aria-label="Buscar" aria-expanded="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div><button id="theme" type="button" class="icon-btn theme-toggle" aria-label="Cambiar a modo claro"></button></div></div></header>
 <main class="container">
 <div class="filter-panel" aria-label="Filtros de la cartelera">
 <div class="filter-row"><h2 id="venue-label" class="filter-label"><span>1</span> Cine o espacio</h2><div class="filters"><select id="venue-filter" aria-labelledby="venue-label"><option value="">Todos los espacios</option></select></div></div>
