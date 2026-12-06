@@ -317,7 +317,7 @@ let data;
 const dateLabel = date => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' }).format(new Date(`${date}T12:00:00Z`));
 function element(tag, text, className) { const el = document.createElement(tag); if (text) el.textContent = text; if (className) el.className = className; return el; }
 function toggle(button, active) { button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); }
-function safeLink(anchor, url) { try { const parsed = new URL(url); if (['https:','http:'].includes(parsed.protocol)) anchor.href = parsed.href; } catch {} anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
+function safeLink(anchor, url, venue) { const base = (venues.find(v => v.name === venue) || {}).url; let parsed; for (const make of [() => new URL(url), () => new URL(url, base)]) { try { const p = make(); if (['https:','http:'].includes(p.protocol)) { parsed = p; break; } } catch {} } if (!parsed && base) { try { parsed = new URL(base); } catch {} } if (parsed) anchor.href = parsed.href; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
 function reset() { Object.assign(state, {day:'',venue:'',vose:false,free:false,rerelease:false,kind:'',cycle:'',query:''}); $('#search').value = ''; render(); $('#srch')?.classList.remove('open'); }
 function renderVenueOptions() {
   const select=$('#venue-filter');select.replaceChildren(element('option','Todos los espacios'));
@@ -390,7 +390,7 @@ function openFilm(film) {
       for (const cell of row.cells) {
         const box = element('div','','ht-cell');
         for (const screening of cell) {
-          const link = element('a','','session-link'); safeLink(link,screening.url); link.removeAttribute('target');
+          const link = element('a','','session-link'); safeLink(link,screening.url,screening.venue); link.removeAttribute('target');
           link.append(element('b',screening.time || 'Consultar','s-time'));
           if (screening.free === true) link.append(element('span','Gratis','language'));
           if (screening.vose) link.append(element('span','VOSE','language'));
