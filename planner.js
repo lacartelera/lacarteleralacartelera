@@ -1,6 +1,6 @@
 // Planificador semanal integrado en la cartelera. app.js solo llama a decorate() por cada cartel y a setData() al cargar.
-import { groupFilms } from './lib/presentation.js';
-import { addDays } from './lib/filters.js';
+import { groupFilms } from './presentation.js';
+import { addDays } from './filters.js';
 
 const DUR = 120, GAP = 30, KEY = 'planner:v2';
 const el = (tag, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };

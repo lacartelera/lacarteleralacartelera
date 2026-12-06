@@ -6,7 +6,7 @@ import { cycleGroups, groupFilms } from './lib/presentation.js';
 import { unifyTitles, mergeSamePoster } from './lib/names.js';
 import { isFilmContent } from './lib/content.js';
 import { hourTable } from './lib/hours.js';
-import { decorate, setData } from './planner.js';
+import { decorate, setData } from './lib/planner.js';
 window.__lc = 1;
 const $ = selector => document.querySelector(selector);
 const state = { period: 'today', day: '', venue: '', vose: false, free: false, rerelease: false, kind: '', cycle: '', query: '', sort: 'popular' };
